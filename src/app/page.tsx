@@ -16,6 +16,7 @@ import { skills } from "@/content/skills";
 import type { Image, Project } from "@/content/types";
 import { formatDateRange } from "@/lib/format-date";
 import { Icons } from "@/components/common/icons"
+import { StudyExperience } from "@/components/study/StudyExperience";
 
 const experienceEntries: TimelineEntry[] = experience.map((item) => ({
   date: formatDateRange(item.dates),
@@ -62,10 +63,11 @@ const featuredBookEntries: BookEntry[] = featuredBooks.map(
 
 export default function Home() {
   return (
-    <main className="px-6">
-      <div className="mx-auto max-w-4xl">
-        <Hero />
-      </div>
+    <StudyExperience>
+      <main className="px-6">
+        <div id="about" className="mx-auto max-w-4xl">
+          <Hero />
+        </div>
       <section id="experience"  aria-labelledby="experience-heading" className="mx-auto max-w-3xl pb-16">
         <Reveal trigger="mount" delay={HERO_ENTRANCE_END}>
           <h2 className="mb-8 border-b border-border pb-3 font-heading text-subheading leading-subheading">
@@ -79,7 +81,7 @@ export default function Home() {
         />
       </section>
 
-      <section className="mx-auto max-w-3xl pb-16">
+      <section id="projects" className="mx-auto max-w-3xl pb-16">
         <Reveal>
           <h2 className="mb-8 border-b border-border pb-3 font-heading text-subheading leading-subheading">
             Projects
@@ -115,7 +117,7 @@ export default function Home() {
         <Timeline entries={educationEntries} />
       </section>
 
-      <section className="mx-auto max-w-3xl pb-16">
+      <section id="books" className="mx-auto max-w-3xl pb-16">
         <Reveal>
           <h2 className="mb-8 border-b border-border pb-3 font-heading text-subheading leading-subheading">
             Books
@@ -132,6 +134,7 @@ export default function Home() {
           </Link>
         </Reveal>
       </section>
-    </main>
+      </main>
+    </StudyExperience>
   );
 }

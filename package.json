@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "scene:build": "blender --background --python blender/build_study.py && node blender/optimize_glb.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

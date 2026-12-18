@@ -222,3 +222,43 @@
 ::selection{
   background: var(--selection);
 }
+
+/* Scoped Hi-Fi Dark-Study UI Theme (SPEC.md Section 3.1)
+   Never affects Lo-Fi next-themes light/dark styling. */
+.study-hifi-ui {
+  --study-bg: #161412;
+  --study-surface: rgba(22, 20, 18, 0.84);
+  --study-surface-elevated: rgba(31, 27, 24, 0.92);
+  --study-surface-hover: rgba(46, 40, 35, 0.92);
+  --study-border: rgba(240, 238, 230, 0.13);
+  --study-border-strong: rgba(240, 238, 230, 0.24);
+  --study-text: #f0eee6;
+  --study-text-muted: #b6afa1;
+  --study-text-subtle: #8b8477;
+  --study-accent: #d97757;
+  --study-accent-amber: #e0a96d;
+  --study-emerald: #2f6f52;
+  --study-emerald-glow: #3f946d;
+  color: var(--study-text);
+  background-color: var(--study-bg);
+  color-scheme: dark;
+}
+
+.study-hifi-ui * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(240, 238, 230, 0.22) transparent;
+}
+
+.study-hifi-glass {
+  background-color: var(--study-surface);
+  border: 1px solid var(--study-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.study-hifi-glass-strong {
+  background-color: var(--study-surface-elevated);
+  border: 1px solid var(--study-border);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
