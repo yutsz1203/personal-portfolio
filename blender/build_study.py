@@ -165,8 +165,6 @@ def build_var2_materials(v):
         "metal_dark": make_simple_material("Mat_Metal_Dark", (0.028, 0.029, 0.034), roughness=0.34, metallic=0.84),
         "radiator_iron": make_simple_material("Mat_Radiator_Iron", (0.14, 0.12, 0.11), roughness=0.58, metallic=0.35),
         "aluminum": make_simple_material("Mat_Aluminum", (0.68, 0.70, 0.72), roughness=0.22, metallic=0.92),
-        "vinyl_black": make_simple_material("Mat_Vinyl", (0.012, 0.012, 0.014), roughness=0.16, metallic=0.15, coat=0.70),
-        "vinyl_label": make_simple_material("Mat_Vinyl_Label", (0.76, 0.35, 0.18), roughness=0.50),
         "brass": make_simple_material("Mat_Brass", (0.68, 0.50, 0.22), roughness=0.24, metallic=0.92),
         "stoneware_mug": make_simple_material("Mat_Stoneware_Mug", (0.76, 0.72, 0.65), roughness=0.24, coat=0.45),
         "coffee_dark": make_simple_material("Mat_Coffee_Dark", (0.035, 0.018, 0.008), roughness=0.08, coat=0.8),
@@ -180,25 +178,41 @@ def build_var2_materials(v):
         ),
         "lamp_bulb": make_simple_material("Mat_Lamp_Bulb", (1.0, 0.88, 0.62), roughness=0.1, emission=(1.0, 0.74, 0.36), emission_strength=8.5),
         "lamp_glow": make_radial_glow_material("Mat_Lamp_Glow"),
-        "screen_left": make_emissive_image_material("Mat_Screen_Left", os.path.join(SCREENS_DIR, "screen_left.png"), strength=1.08, roughness=0.10, coat=0.55),
-        "screen_center": make_emissive_image_material("Mat_Screen_Center", os.path.join(SCREENS_DIR, "screen_center.png"), strength=1.05, roughness=0.10, coat=0.55),
-        "screen_right": make_emissive_image_material("Mat_Screen_Right", os.path.join(SCREENS_DIR, "screen_right.png"), strength=1.08, roughness=0.10, coat=0.55),
+        "screen_macbook": make_emissive_image_material("Mat_Screen_MacBook", os.path.join(SCREENS_DIR, "screen_left.png"), strength=1.06, roughness=0.10, coat=0.55),
+        "screen_ultrawide": make_emissive_image_material("Mat_Screen_Ultrawide", os.path.join(SCREENS_DIR, "screen_center.png"), strength=1.05, roughness=0.10, coat=0.55),
+        "screen_vertical": make_emissive_image_material("Mat_Screen_Vertical", os.path.join(SCREENS_DIR, "screen_right.png"), strength=1.06, roughness=0.10, coat=0.55),
         "stadium_plate": make_night_stadium_material("Mat_Stadium_Plate", STADIUM_IMG, v["stadium_gamma"], v["stadium_value"], v["stadium_strength"]),
         "glass": make_soft_window_glass_material("Mat_Window_Glass"),
-        "audio_led": make_simple_material("Mat_Audio_LED", (0.96, 0.48, 0.22), roughness=0.2, emission=(1.0, 0.50, 0.22), emission_strength=3.6),
+        "radio_grille": make_cloth_material("Mat_Radio_Grille", (0.19, 0.16, 0.13)),
+        "radio_dial": make_simple_material("Mat_Radio_Dial", (0.38, 0.24, 0.10), roughness=0.18, emission=(0.95, 0.56, 0.18), emission_strength=0.28, coat=0.65),
+        "radio_needle": make_simple_material("Mat_Radio_Needle", (0.86, 0.22, 0.14), roughness=0.35, emission=(0.86, 0.22, 0.14), emission_strength=0.25),
         "tactical_board": make_image_surface_material("Mat_Tactical_Board", TACTICAL_BOARD_IMG, roughness=0.82, emission_strength=0.02),
         "puck_gold": make_simple_material("Mat_Puck_Gold", (0.80, 0.60, 0.24), roughness=0.34, metallic=0.45),
         "puck_parchment": make_simple_material("Mat_Puck_Parchment", (0.80, 0.77, 0.70), roughness=0.42),
         "puck_clay": make_simple_material("Mat_Puck_Clay", (0.76, 0.34, 0.20), roughness=0.42),
-        "paper_cream": make_simple_material("Mat_Paper_Cream", (0.78, 0.74, 0.66), roughness=0.82),
+        "paper_cream": make_simple_material("Mat_Paper_Cream", (0.88, 0.85, 0.77), roughness=0.82),
+        "felt_green": make_cloth_material("Mat_Felt_Green", (0.07, 0.17, 0.12)),
         "matte_black": make_simple_material("Mat_Matte_Black", (0.022, 0.022, 0.024), roughness=0.52, metallic=0.10),
         "jersey_empty": make_simple_material("Mat_Jersey_Empty", (0.10, 0.09, 0.08), roughness=0.70),
         "hitbox": make_simple_material("Mat_Hitbox", (1.0, 0.5, 0.2), roughness=0.5, alpha=0.0),
     }
 
 
+def local_to_world(origin_three, local_three, yaw_deg):
+    """Rotate a local Three.js offset around Y by `yaw_deg` (matching Blender Z rot) and add `origin_three`."""
+    ox, oy, oz = origin_three
+    dx, dy, dz = local_three
+    rad = math.radians(yaw_deg)
+    c, s = math.cos(rad), math.sin(rad)
+    return (
+        ox + dx * c + dz * s,
+        oy + dy,
+        oz - dx * s + dz * c,
+    )
+
+
 def build_production_workstation(mats):
-    """Build Var 2 desk, monitors, mug, CC0 props, lamp, and turntable with all deterministic rigs."""
+    """Build Trading Desk: MacBook, Ultrawide, Vertical Monitor, Programme Rack, Squad Sheet, Lamp & Radio."""
     desk_z = -1.45
     desk_y = 0.76
     desk_surface_y = desk_y + 0.024
@@ -212,14 +226,16 @@ def build_production_workstation(mats):
             add_box(f"Desk_Drawer_{px:.2f}_{dy:.2f}", (px, dy, desk_z + 0.395), (0.36, 0.16, 0.016), mats["desk_drawer_wood"], bevel=0.004)
             add_box(f"Desk_Pull_{px:.2f}_{dy:.2f}", (px, dy, desk_z + 0.410), (0.085, 0.012, 0.014), mats["brass"], bevel=0.002)
 
-    add_box("Desk_Mat", (0.0, desk_surface_y + 0.003, desk_z + 0.16), (0.84, 0.006, 0.34), mats["leather"], bevel=0.002)
-    add_box("Desk_Keyboard_Base", (0.0, desk_surface_y + 0.012, desk_z + 0.16), (0.34, 0.013, 0.12), mats["metal_dark"], bevel=0.004)
+    # Center keyboard mat + keyboard + mouse (clear of MacBook left & Programme Rack right)
+    add_box("Desk_Mat", (0.06, desk_surface_y + 0.003, desk_z + 0.23), (0.62, 0.006, 0.28), mats["leather"], bevel=0.002)
+    add_box("Desk_Keyboard_Base", (0.04, desk_surface_y + 0.012, desk_z + 0.23), (0.34, 0.013, 0.12), mats["metal_dark"], bevel=0.004)
     for r in range(4):
-        rz = desk_z + 0.120 + r * 0.025
-        add_box(f"Desk_KeyRow_{r}", (0.0, desk_surface_y + 0.022, rz), (0.315, 0.008, 0.018), mats["trim_wood"], bevel=0.002)
-    add_box("Desk_Mouse", (0.26, desk_surface_y + 0.013, desk_z + 0.18), (0.062, 0.020, 0.105), mats["metal_dark"], bevel=0.009)
+        rz = desk_z + 0.190 + r * 0.025
+        add_box(f"Desk_KeyRow_{r}", (0.04, desk_surface_y + 0.022, rz), (0.315, 0.008, 0.018), mats["trim_wood"], bevel=0.002)
+    add_box("Desk_Mouse", (0.28, desk_surface_y + 0.013, desk_z + 0.24), (0.062, 0.020, 0.105), mats["metal_dark"], bevel=0.009)
 
-    mx, mz = -0.52, desk_z + 0.27
+    # Stoneware mug cleanly in front-right of MacBook
+    mx, mz = -0.46, desk_z + 0.33
     add_cylinder("Desk_Coaster", (mx, desk_surface_y + 0.0025, mz), 0.046, 0.005, mats["leather"], vertices=36)
     add_cylinder("Desk_Mug_Body", (mx, desk_surface_y + 0.048, mz), 0.036, 0.088, mats["stoneware_mug"], vertices=40)
     add_cylinder("Desk_Mug_Coffee", (mx, desk_surface_y + 0.086, mz), 0.031, 0.004, mats["coffee_dark"], vertices=32)
@@ -237,33 +253,99 @@ def build_production_workstation(mats):
     for poly in mug_h.data.polygons:
         poly.use_smooth = True
 
-    import_cc0_model("potted_plant_04", "CC0_WindowPlant", (-1.12, desk_surface_y, desk_z - 0.06), target_height=0.33, yaw_deg=22.0)
+    import_cc0_model("potted_plant_04", "CC0_WindowPlant", (-1.12, desk_surface_y, desk_z - 0.07), target_height=0.33, yaw_deg=22.0)
     import_cc0_model("mantel_clock_01", "CC0_MantelClock", (0.94, 0.850, -2.21), target_height=0.21, yaw_deg=-16.0)
 
-    mon_y = desk_y + 0.305
-    monitors = [
-        ("Screen_Left", (-0.54, mon_y, desk_z - 0.14), 0.45, 0.275, 17.0, mats["screen_left"]),
-        ("Screen_Center", (0.0, mon_y + 0.02, desk_z - 0.23), 0.55, 0.315, 0.0, mats["screen_center"]),
-        ("Screen_Right", (0.54, mon_y, desk_z - 0.14), 0.45, 0.275, -17.0, mats["screen_right"]),
-    ]
-    for screen_name, pos, w_m, h_m, yaw, screen_mat in monitors:
-        bezel_name = screen_name.replace("Screen_", "Monitor_Bezel_")
-        add_box(bezel_name, pos, (w_m + 0.022, h_m + 0.022, 0.018), mats["metal_dark"], rot_z_deg=yaw, bevel=0.004)
-        stand_name = screen_name.replace("Screen_", "Monitor_Stand_")
-        add_box(stand_name, (pos[0], desk_y + 0.14, pos[2] - 0.02), (0.034, 0.24, 0.028), mats["metal_dark"], rot_z_deg=yaw, bevel=0.003)
-        rad = math.radians(yaw)
-        add_plane(
-            screen_name,
-            (pos[0] + math.sin(rad) * 0.012, pos[1], pos[2] + math.cos(rad) * 0.012),
-            w_m,
-            h_m,
-            "+Z",
-            screen_mat,
-            yaw_deg=yaw,
-        )
+    # 1. MacBook (mid-left, angled inward toward viewer, beside Banker's Lamp)
+    mb_pos = (-0.50, desk_surface_y, -1.41)
+    mb_yaw = 22.0
+    add_box("MacBook_Base", local_to_world(mb_pos, (0.0, 0.006, 0.0), mb_yaw), (0.315, 0.012, 0.220), mats["aluminum"], rot_z_deg=mb_yaw, bevel=0.003)
+    add_box("MacBook_Keyboard", local_to_world(mb_pos, (0.0, 0.013, -0.022), mb_yaw), (0.275, 0.003, 0.105), mats["matte_black"], rot_z_deg=mb_yaw, bevel=0.001)
+    add_box("MacBook_Trackpad", local_to_world(mb_pos, (0.0, 0.013, 0.062), mb_yaw), (0.115, 0.002, 0.070), mats["metal_dark"], rot_z_deg=mb_yaw, bevel=0.001)
 
-    # Sculpted Banker's Lamp
-    lx, lz = -0.88, desk_z - 0.18
+    tilt_deg = 16.0
+    tilt_rad = math.radians(tilt_deg)
+    lid_h = 0.205
+    hinge_local = (0.0, 0.012, -0.106)
+    lid_center_local = (
+        hinge_local[0],
+        hinge_local[1] + (lid_h / 2.0) * math.cos(tilt_rad),
+        hinge_local[2] - (lid_h / 2.0) * math.sin(tilt_rad),
+    )
+    lid_obj = add_box("MacBook_Lid", local_to_world(mb_pos, lid_center_local, mb_yaw), (0.315, lid_h, 0.007), mats["aluminum"], bevel=0.002)
+    lid_obj.rotation_mode = "XYZ"
+    lid_obj.rotation_euler = (math.radians(-tilt_deg), 0.0, math.radians(mb_yaw))
+
+    scr_local = (
+        lid_center_local[0],
+        lid_center_local[1] + 0.005 * math.sin(tilt_rad),
+        lid_center_local[2] + 0.005 * math.cos(tilt_rad),
+    )
+    scr_obj = add_plane("Screen_MacBook", local_to_world(mb_pos, scr_local, mb_yaw), 0.298, 0.188, "+Z", mats["screen_macbook"], yaw_deg=mb_yaw)
+    scr_obj.rotation_mode = "XYZ"
+    scr_obj.rotation_euler = (math.radians(90.0 - tilt_deg), 0.0, math.radians(mb_yaw))
+
+    add_box("Hitbox_About_MacBook", (-0.50, desk_surface_y + 0.13, -1.41), (0.38, 0.28, 0.34), mats["hitbox"], hide_render=True)
+
+    # 2. Ultrawide Monitor (low center so Kai Tak pitch stays unobstructed)
+    uw_pos = (-0.02, desk_surface_y + 0.215, -1.70)
+    uw_w, uw_h = 0.62, 0.27
+    add_box("Monitor_Bezel_Ultrawide", uw_pos, (uw_w + 0.022, uw_h + 0.022, 0.018), mats["metal_dark"], bevel=0.004)
+    add_box("Monitor_Stand_Ultrawide", (uw_pos[0], desk_y + 0.115, uw_pos[2] - 0.02), (0.042, 0.19, 0.032), mats["metal_dark"], bevel=0.003)
+    add_box("Monitor_Base_Ultrawide", (uw_pos[0], desk_surface_y + 0.006, uw_pos[2] - 0.01), (0.20, 0.012, 0.13), mats["metal_dark"], bevel=0.003)
+    add_plane("Screen_Ultrawide", (uw_pos[0], uw_pos[1], uw_pos[2] + 0.011), uw_w, uw_h, "+Z", mats["screen_ultrawide"])
+
+    # 3. Vertical Monitor (mid-right, cleanly aligned with right window mullion X = +0.41)
+    vm_pos = (0.49, desk_surface_y + 0.255, -1.60)
+    vm_yaw = -15.0
+    vm_w, vm_h = 0.245, 0.41
+    add_box("Monitor_Bezel_Vertical", vm_pos, (vm_w + 0.022, vm_h + 0.022, 0.018), mats["metal_dark"], rot_z_deg=vm_yaw, bevel=0.004)
+    add_box("Monitor_Stand_Vertical", (vm_pos[0], desk_y + 0.13, vm_pos[2] - 0.02), (0.034, 0.22, 0.028), mats["metal_dark"], rot_z_deg=vm_yaw, bevel=0.003)
+    add_box("Monitor_Base_Vertical", (vm_pos[0], desk_surface_y + 0.006, vm_pos[2] - 0.01), (0.16, 0.012, 0.13), mats["metal_dark"], rot_z_deg=vm_yaw, bevel=0.003)
+    add_plane("Screen_Vertical", local_to_world(vm_pos, (0.0, 0.0, 0.011), vm_yaw), vm_w, vm_h, "+Z", mats["screen_vertical"], yaw_deg=vm_yaw)
+
+    # 4. Matchday Programme Rack (tucked cleanly beside Ultrawide's lower-right edge, clear of Vertical Monitor)
+    pr_pos = (0.28, desk_surface_y, -1.45)
+    pr_yaw = -10.0
+    add_box("Programme_Rack", local_to_world(pr_pos, (0.0, 0.010, 0.0), pr_yaw), (0.145, 0.018, 0.138), mats["walnut"], rot_z_deg=pr_yaw, bevel=0.003)
+    add_box("Programme_Rack_SideL", local_to_world(pr_pos, (-0.068, 0.038, 0.0), pr_yaw), (0.009, 0.056, 0.138), mats["walnut"], rot_z_deg=pr_yaw, bevel=0.002)
+    add_box("Programme_Rack_SideR", local_to_world(pr_pos, (0.068, 0.038, 0.0), pr_yaw), (0.009, 0.056, 0.138), mats["walnut"], rot_z_deg=pr_yaw, bevel=0.002)
+    add_box("Programme_Rack_Back", local_to_world(pr_pos, (0.0, 0.040, -0.064), pr_yaw), (0.145, 0.060, 0.009), mats["walnut"], rot_z_deg=pr_yaw, bevel=0.002)
+
+    prog_colors = [
+        (0.76, 0.34, 0.20),  # Terracotta
+        (0.14, 0.32, 0.48),  # Cobalt
+        (0.16, 0.38, 0.26),  # Pitch green
+        (0.74, 0.56, 0.22),  # Brass gold
+        (0.46, 0.20, 0.24),  # Claret
+        (0.24, 0.28, 0.34),  # Slate
+    ]
+    for p_idx in range(1, 7):
+        dz_slot = -0.044 + (p_idx - 1) * 0.0175
+        pmat = make_simple_material(f"Mat_Programme_{p_idx:02d}", prog_colors[p_idx - 1], roughness=0.52)
+        prog_box = add_box(
+            f"Programme_Item_{p_idx:02d}",
+            local_to_world(pr_pos, (0.0, 0.078, dz_slot), pr_yaw),
+            (0.120, 0.128, 0.009),
+            pmat,
+            bevel=0.0015,
+        )
+        prog_box.rotation_mode = "XYZ"
+        prog_box.rotation_euler = (math.radians(-8.0), 0.0, math.radians(pr_yaw))
+
+    add_box("Hitbox_Projects_Desk", (0.14, 1.04, -1.58), (1.08, 0.62, 0.56), mats["hitbox"], hide_render=True)
+
+    # 5. Matchday Squad Sheet Clipboard (far-left foreground, replacing desk tactical board)
+    sq_pos = (-0.92, desk_surface_y, -1.21)
+    sq_yaw = 18.0
+    add_box("SquadSheet_Clipboard_Base", local_to_world(sq_pos, (0.0, 0.0045, 0.0), sq_yaw), (0.240, 0.009, 0.320), mats["leather"], rot_z_deg=sq_yaw, bevel=0.003)
+    add_box("SquadSheet_Clip_Bar", local_to_world(sq_pos, (0.0, 0.014, -0.135), sq_yaw), (0.105, 0.010, 0.024), mats["brass"], rot_z_deg=sq_yaw, bevel=0.002)
+    add_cylinder("SquadSheet_Clip_Arch", local_to_world(sq_pos, (0.0, 0.019, -0.150), sq_yaw), 0.014, 0.006, mats["brass"], vertices=24)
+    add_plane("SquadSheet_Paper", local_to_world(sq_pos, (0.0, 0.0105, 0.008), sq_yaw), 0.215, 0.285, "+Y", mats["paper_cream"], yaw_deg=sq_yaw)
+    add_box("Hitbox_Skills_Clipboard", (-0.92, desk_surface_y + 0.06, -1.21), (0.34, 0.14, 0.38), mats["hitbox"], hide_render=True)
+
+    # 6. Sculpted Green Banker's Lamp (back-left, clear of MacBook & Squad Sheet)
+    lx, lz = -0.90, desk_z - 0.24
     brass = mats["brass"]
     add_cylinder("Lamp_Base_01", (lx, desk_surface_y + 0.006, lz), 0.082, 0.012, brass, vertices=48)
     add_cylinder("Lamp_Base_02", (lx, desk_surface_y + 0.017, lz), 0.064, 0.013, brass, vertices=48)
@@ -303,74 +385,48 @@ def build_production_workstation(mats):
     add_cylinder("Lamp_Bulb", (lx, shade_y - 0.007, lz + 0.022), 0.014, 0.10, mats["lamp_bulb"], vertices=24, rot_euler=(0.0, math.radians(90.0), math.radians(16.0)))
     add_cylinder("Lamp_PullChain", (lx + 0.048, shade_y - 0.068, lz + 0.032), 0.0020, 0.09, brass, vertices=12)
     add_cylinder("Lamp_PullFinial", (lx + 0.048, shade_y - 0.116, lz + 0.032), 0.005, 0.014, brass, vertices=16)
-    add_plane("Lamp_Glow_Pool", (lx + 0.08, desk_surface_y + 0.003, lz + 0.14), 0.62, 0.52, "+Y", mats["lamp_glow"])
+    add_plane("Lamp_Glow_Pool", (lx + 0.12, desk_surface_y + 0.003, lz + 0.18), 0.62, 0.52, "+Y", mats["lamp_glow"])
     add_box("Lamp_Hitbox", (lx, desk_y + 0.22, lz), (0.34, 0.44, 0.28), mats["hitbox"], hide_render=True)
 
-    # Walnut Turntable with platter + vinyl LP parented for spinning, and gimbal tonearm pivot
-    ax, az = 0.98, desk_z - 0.20
-    base_y = desk_surface_y
-    yaw = -12.0
-    for fx, fz in ((-0.125, -0.10), (0.125, -0.10), (-0.125, 0.10), (0.125, 0.10)):
-        add_cylinder(f"TT_Foot_{fx:.2f}_{fz:.2f}", (ax + fx, base_y + 0.007, az + fz), 0.015, 0.014, mats["aluminum"], vertices=20)
-    add_box("Audio_Turntable_Body", (ax, base_y + 0.040, az), (0.33, 0.056, 0.27), mats["walnut"], rot_z_deg=yaw, bevel=0.006)
-    add_box("Audio_Turntable_TopPlate", (ax, base_y + 0.069, az), (0.31, 0.005, 0.25), mats["metal_dark"], rot_z_deg=yaw, bevel=0.002)
+    # 7. Vintage Commentary Radio (far-right rear corner behind book stacks)
+    rx, rz = 0.96, desk_z - 0.22
+    ryaw = -18.0
+    r_base = (rx, desk_surface_y, rz)
+    for fx, fz in ((-0.105, -0.052), (0.105, -0.052), (-0.105, 0.052), (0.105, 0.052)):
+        add_cylinder(f"Radio_Foot_{fx:+.2f}_{fz:+.2f}", local_to_world(r_base, (fx, 0.005, fz), ryaw), 0.012, 0.010, brass, vertices=20)
+    cab_center = local_to_world(r_base, (0.0, 0.0875, 0.0), ryaw)
+    add_box("Radio_Cabinet", cab_center, (0.280, 0.155, 0.145), mats["walnut"], rot_z_deg=ryaw, bevel=0.006)
+    add_box("Radio_Bezel", local_to_world(cab_center, (0.0, 0.0, 0.071), ryaw), (0.258, 0.134, 0.006), mats["metal_dark"], rot_z_deg=ryaw, bevel=0.002)
+    add_box("Radio_DialFrame", local_to_world(cab_center, (0.0, 0.036, 0.073), ryaw), (0.228, 0.042, 0.005), brass, rot_z_deg=ryaw, bevel=0.001)
+    add_box("Radio_Grille", local_to_world(cab_center, (-0.025, -0.025, 0.074), ryaw), (0.175, 0.064, 0.004), mats["radio_grille"], rot_z_deg=ryaw, bevel=0.001)
+    add_cylinder("Radio_Crest", local_to_world(cab_center, (-0.025, -0.025, 0.077), ryaw), 0.016, 0.004, brass, vertices=24, rot_euler=(math.radians(90.0), 0.0, math.radians(ryaw)))
+    add_cylinder("Radio_Power_Knob", local_to_world(cab_center, (0.080, -0.025, 0.082), ryaw), 0.012, 0.014, brass, vertices=24, rot_euler=(math.radians(90.0), 0.0, math.radians(ryaw)))
+    add_cylinder("Radio_Antenna_Base", local_to_world(r_base, (0.11, 0.168, -0.045), ryaw), 0.007, 0.010, brass, vertices=16)
+    ant = add_cylinder("Radio_Antenna", local_to_world(r_base, (0.145, 0.255, -0.045), ryaw), 0.0025, 0.19, mats["aluminum"], vertices=14)
+    ant.rotation_mode = "XYZ"
+    ant.rotation_euler = (0.0, math.radians(-18.0), math.radians(ryaw))
 
-    platter_y = base_y + 0.077
-    px, pz = ax - 0.036, az
-    platter = add_cylinder("Audio_Turntable_Platter", (px, platter_y, pz), 0.108, 0.012, mats["aluminum"], vertices=64)
-    bpy.context.view_layer.update()
-    vinyl_lp = add_cylinder("Audio_Vinyl_LP", (px, platter_y + 0.008, pz), 0.102, 0.0035, mats["vinyl_black"], vertices=64)
-    vinyl_ring = add_cylinder("Audio_Vinyl_GrooveRing", (px, platter_y + 0.010, pz), 0.064, 0.001, mats["metal_dark"], vertices=48)
-    vinyl_label = add_cylinder("Audio_Vinyl_Label", (px, platter_y + 0.0105, pz), 0.035, 0.0015, mats["vinyl_label"], vertices=48)
-    spindle = add_cylinder("Audio_Spindle", (px, platter_y + 0.019, pz), 0.0035, 0.018, mats["aluminum"], vertices=16)
-    for disc_part in (vinyl_lp, vinyl_ring, vinyl_label, spindle):
-        disc_part.parent = platter
-        disc_part.matrix_parent_inverse = platter.matrix_world.inverted()
-
-    gx, gy, gz = ax + 0.106, base_y + 0.083, az - 0.070
-    pivot = bpy.data.objects.new("Audio_Tonearm_Pivot", None)
-    bpy.context.collection.objects.link(pivot)
-    pivot.location = config.three_to_blender((gx, gy, gz))
-    bpy.context.view_layer.update()
-
-    add_cylinder("TT_Gimbal_Base", (gx, gy, gz), 0.022, 0.020, mats["metal_dark"], vertices=28)
-    cw = add_cylinder("TT_Counterweight", (gx + 0.004, gy + 0.014, gz - 0.024), 0.011, 0.022, mats["aluminum"], vertices=24, rot_euler=(math.radians(90.0), 0.0, math.radians(4.0)))
-    arm = add_cylinder("TT_Tonearm", (gx - 0.006, gy + 0.014, gz + 0.064), 0.0032, 0.165, brass, vertices=16, rot_euler=(math.radians(90.0), 0.0, math.radians(4.0)))
-    head = add_box("TT_Headshell", (gx - 0.010, gy + 0.010, gz + 0.145), (0.015, 0.009, 0.028), mats["metal_dark"], rot_z_deg=4, bevel=0.002)
-    for arm_part in (cw, arm, head):
-        arm_part.parent = pivot
-        arm_part.matrix_parent_inverse = pivot.matrix_world.inverted()
-
-    add_box("TT_PitchSlot", (ax + 0.122, base_y + 0.073, az + 0.040), (0.011, 0.004, 0.068), mats["metal_dark"], rot_z_deg=yaw)
-    add_cylinder("TT_Knob", (ax + 0.108, base_y + 0.079, az + 0.095), 0.012, 0.013, brass, vertices=24)
-    add_box("Audio_Speaker_LED", (ax + 0.118, base_y + 0.043, az + 0.136), (0.018, 0.009, 0.009), mats["audio_led"], rot_z_deg=yaw)
-    add_box("Audio_Speaker_Hitbox", (ax, desk_y + 0.14, az), (0.38, 0.28, 0.34), mats["hitbox"], hide_render=True)
-
-    add_box("Hitbox_Workstation", (0.0, 1.04, desk_z - 0.04), (1.48, 0.72, 0.74), mats["hitbox"], hide_render=True)
+    # Separate unbaked interactive radio meshes
+    add_plane("Audio_Radio_Dial", local_to_world(cab_center, (0.0, 0.036, 0.076), ryaw), 0.214, 0.032, "+Z", mats["radio_dial"], yaw_deg=ryaw)
+    add_box("Audio_Radio_Needle", local_to_world(cab_center, (-0.055, 0.036, 0.0785), ryaw), (0.004, 0.030, 0.003), mats["radio_needle"], rot_z_deg=ryaw)
+    add_cylinder("Audio_Radio_Knob", local_to_world(cab_center, (0.112, -0.025, 0.082), ryaw), 0.013, 0.015, brass, vertices=24, rot_euler=(math.radians(90.0), 0.0, math.radians(ryaw)))
+    add_box("Audio_Radio_Hitbox", (rx, desk_surface_y + 0.095, rz), (0.34, 0.24, 0.24), mats["hitbox"], hide_render=True)
 
 
-def build_production_jerseys_and_tactical_board(mats, v):
-    """Build all 6 deterministic Jersey_Slot_01..06 + Tactical Board + Hitboxes."""
+def build_production_jerseys_and_collections(mats, v):
+    """Build 4 window jerseys + Left Wall jerseys/scarves + Right Wall Ticket Pinboard & Best XI Board."""
     jz = -2.23
     frame_mat = mats["matte_black"]
     frame_depth = 0.056
 
-    jersey_files = [
-        "chelsea-home.png",
-        "japan-away.png",
-        "hong-kong-home.png",
-        "sturm-graz-home.png",
-    ]
-    slot_coords = [
-        (-1.64, 1.98, jz),  # 01 Chelsea FC
-        (1.64, 1.98, jz),   # 02 Japan
-        (-1.64, 1.24, jz),  # 03 Hong Kong
-        (1.64, 1.24, jz),   # 04 SK Sturm Graz
-        (-1.64, 0.56, jz),  # 05 Expandable
-        (1.64, 0.56, jz),   # 06 Expandable
+    window_jerseys = [
+        ("chelsea-home.png", (-1.64, 1.98, jz)),     # 01 Chelsea FC
+        ("japan-away.png", (1.64, 1.98, jz)),        # 02 Japan
+        ("hong-kong-home.png", (-1.64, 1.24, jz)),   # 03 Hong Kong
+        ("sturm-graz-home.png", (1.64, 1.24, jz)),   # 04 SK Sturm Graz
     ]
 
-    for idx, (sx, sy, sz) in enumerate(slot_coords, start=1):
+    for idx, (jfile, (sx, sy, sz)) in enumerate(window_jerseys, start=1):
         slot_empty = bpy.data.objects.new(f"Jersey_Slot_{idx:02d}", None)
         bpy.context.collection.objects.link(slot_empty)
         slot_empty.location = config.three_to_blender((sx, sy, sz))
@@ -380,80 +436,122 @@ def build_production_jerseys_and_tactical_board(mats, v):
         frame.parent = slot_empty
         frame.matrix_parent_inverse = slot_empty.matrix_world.inverted()
 
-        if idx <= 4:
-            jmat = make_image_surface_material(
-                f"Mat_Jersey_Art_{idx:02d}",
-                os.path.join(JERSEYS_DIR, jersey_files[idx - 1]),
-                roughness=0.52,
-                emission_strength=0.02,
-            )
-        else:
-            jmat = mats["jersey_empty"]
-
+        jmat = make_image_surface_material(
+            f"Mat_Jersey_Art_{idx:02d}",
+            os.path.join(JERSEYS_DIR, jfile),
+            roughness=0.52,
+            emission_strength=0.02,
+        )
         canvas = add_plane(f"Jersey_Canvas_{idx:02d}", (sx, sy, sz + frame_depth / 2 + 0.002), 0.45, 0.57, "+Z", jmat)
         canvas.parent = slot_empty
         canvas.matrix_parent_inverse = slot_empty.matrix_world.inverted()
 
-        if idx > 4:
-            frame.hide_render = True
-            canvas.hide_render = True
-
     for lx in (-1.64, 1.64):
         add_box(f"Jersey_PictureLight_{lx:.2f}", (lx, 2.39, jz + 0.10), (0.34, 0.022, 0.036), mats["brass"], bevel=0.003)
 
-    hb_l = add_box("Hitbox_Jerseys", (-1.64, 1.60, jz + 0.08), (0.68, 1.52, 0.24), mats["hitbox"], hide_render=True)
-    hb_r = add_box("Hitbox_Jerseys_R", (1.64, 1.60, jz + 0.08), (0.68, 1.52, 0.24), mats["hitbox"], hide_render=True)
-    bpy.ops.object.select_all(action="DESELECT")
-    hb_l.select_set(True)
-    hb_r.select_set(True)
-    bpy.context.view_layer.objects.active = hb_l
-    bpy.ops.object.join()
-
-    # Tabletop Tactical Board
-    desk_y = 0.76
-    desk_z = -1.45
-    tx, ty, tz = -0.88, desk_y + 0.145, desk_z + 0.25
-
-    board_root = bpy.data.objects.new("Tactical_Board_Root", None)
-    bpy.context.collection.objects.link(board_root)
-
-    board_parts = [
-        add_box("Tactical_Board_Frame", (0.0, 0.0, 0.0), (0.33, 0.235, 0.016), mats["walnut"], bevel=0.004),
-        add_box("Tactical_Board_Ledge", (0.0, -0.112, 0.016), (0.33, 0.014, 0.024), mats["trim_wood"], bevel=0.002),
-        add_plane("Tactical_Board_Surface", (0.0, 0.0, 0.010), 0.295, 0.20, "+Z", mats["tactical_board"]),
+    # Left Side Wall (X = -2.02, facing +X): Jersey_Slot_05..08 + Scarf Rail & Scarf_Slot_01..04
+    lw_x = -2.022
+    left_wall_colors = [
+        (0.11, 0.24, 0.48),
+        (0.56, 0.14, 0.16),
+        (0.16, 0.32, 0.22),
+        (0.22, 0.22, 0.25),
     ]
-    for sx in (-0.095, 0.095):
-        strut = add_box(f"Tactical_Easel_Strut_{sx:+.2f}", (sx, -0.048, -0.048), (0.014, 0.17, 0.012), mats["trim_wood"], bevel=0.002)
-        strut.rotation_euler = (math.radians(32.0), 0.0, 0.0)
-        board_parts.append(strut)
+    left_z_slots = (-1.42, -0.80, -0.18, 0.44)
+    for offset, sz in enumerate(left_z_slots):
+        idx = 5 + offset
+        sy = 1.94
+        slot_empty = bpy.data.objects.new(f"Jersey_Slot_{idx:02d}", None)
+        bpy.context.collection.objects.link(slot_empty)
+        slot_empty.location = config.three_to_blender((lw_x, sy, sz))
+        bpy.context.view_layer.update()
 
-    default_433 = [
-        (-0.115, 0.000),
-        (-0.064, -0.058),
-        (-0.070, -0.020),
-        (-0.070, 0.020),
-        (-0.064, 0.058),
-        (-0.012, 0.000),
-        (0.016, -0.042),
-        (0.016, 0.042),
-        (0.076, -0.056),
-        (0.090, 0.000),
-        (0.076, 0.056),
+        frame = add_box(f"Jersey_Frame_{idx:02d}", (lw_x, sy, sz), (0.048, 0.62, 0.50), frame_mat, bevel=0.004)
+        frame.parent = slot_empty
+        frame.matrix_parent_inverse = slot_empty.matrix_world.inverted()
+
+        jmat = make_cloth_material(f"Mat_Jersey_Art_{idx:02d}", left_wall_colors[offset])
+        canvas = add_plane(f"Jersey_Canvas_{idx:02d}", (lw_x + 0.026, sy, sz), 0.42, 0.53, "+X", jmat)
+        canvas.parent = slot_empty
+        canvas.matrix_parent_inverse = slot_empty.matrix_world.inverted()
+
+        add_box(f"Jersey_LeftWall_Light_{idx:02d}", (-1.94, 2.33, sz), (0.045, 0.020, 0.28), mats["brass"], bevel=0.003)
+
+    # Scarf Gallery Rail below Left Wall frames (horizontal along Z axis)
+    add_cylinder("Scarf_Rail_Bar", (-1.96, 1.48, -0.49), 0.010, 2.24, mats["brass"], vertices=20, rot_euler=(math.radians(90.0), 0.0, 0.0))
+    for b_idx, bz in enumerate((-1.52, -0.49, 0.54), start=1):
+        add_box(f"Scarf_Rail_Bracket_{b_idx:02d}", (-2.005, 1.48, bz), (0.09, 0.022, 0.022), mats["walnut"], bevel=0.002)
+
+    scarf_colors = [
+        (0.08, 0.20, 0.52),
+        (0.68, 0.14, 0.16),
+        (0.14, 0.14, 0.16),
+        (0.12, 0.34, 0.22),
     ]
-    for p_idx, (px, py) in enumerate(default_433, start=1):
+    scarf_zs = (-1.26, -0.74, -0.22, 0.30)
+    for s_idx, sz in enumerate(scarf_zs, start=1):
+        smat = make_cloth_material(f"Mat_Scarf_{s_idx:02d}", scarf_colors[s_idx - 1])
+        add_box(f"Scarf_Slot_{s_idx:02d}", (-1.96, 1.24, sz), (0.024, 0.50, 0.155), smat, bevel=0.004)
+
+    add_box("Hitbox_Collections_LeftWall", (-1.94, 1.58, -0.49), (0.26, 1.48, 2.50), mats["hitbox"], hide_render=True)
+
+    # Right Side Wall (X = +2.02, facing -X): Match Ticket Pinboard + "My Best XI" Tactical Board
+    rw_x = 2.028
+    # 1. Match Ticket Pinboard (Z = -1.18)
+    pb_z = -1.18
+    add_box("Pinboard_Frame", (rw_x, 1.56, pb_z), (0.038, 0.78, 1.04), mats["walnut"], bevel=0.004)
+    add_box("Pinboard_Felt", (rw_x - 0.014, 1.56, pb_z), (0.016, 0.70, 0.96), mats["felt_green"])
+    add_box("RightWall_PictureLight_Tickets", (1.94, 2.04, pb_z), (0.045, 0.022, 0.36), mats["brass"], bevel=0.003)
+
+    ticket_coords = [
+        (1.72, pb_z - 0.28, -2.5),
+        (1.72, pb_z + 0.00, 1.8),
+        (1.72, pb_z + 0.28, -1.6),
+        (1.40, pb_z - 0.28, 2.2),
+        (1.40, pb_z + 0.00, -2.0),
+        (1.40, pb_z + 0.28, 2.8),
+    ]
+    for t_idx, (ty, tz, _tilt) in enumerate(ticket_coords, start=1):
+        stub = add_plane(f"Ticket_Stub_{t_idx:02d}", (rw_x - 0.028, ty, tz), 0.20, 0.105, "-X", mats["paper_cream"])
+        stub.rotation_mode = "XYZ"
+        stub.rotation_euler = (math.radians(90.0), math.radians(_tilt), math.radians(-90.0))
+        add_cylinder(f"Ticket_Pin_{t_idx:02d}", (rw_x - 0.032, ty + 0.038, tz), 0.005, 0.008, mats["brass"], vertices=14, rot_euler=(0.0, math.radians(90.0), 0.0))
+
+    add_box("Hitbox_Collections_Tickets", (1.94, 1.56, pb_z), (0.24, 0.88, 1.14), mats["hitbox"], hide_render=True)
+
+    # 2. "My Best XI" Magnetic Tactical Board (Z = +0.08)
+    bx_z = 0.08
+    add_box("BestXI_Board_Frame", (rw_x, 1.56, bx_z), (0.038, 0.76, 1.04), mats["walnut"], bevel=0.004)
+    add_box("BestXI_Board_Ledge", (rw_x - 0.020, 1.18, bx_z), (0.048, 0.022, 1.04), mats["trim_wood"], bevel=0.002)
+    add_box("RightWall_PictureLight_BestXI", (1.94, 2.04, bx_z), (0.045, 0.022, 0.36), mats["brass"], bevel=0.003)
+    add_plane("BestXI_Pitch_Canvas", (rw_x - 0.023, 1.56, bx_z), 0.94, 0.66, "-X", mats["tactical_board"])
+
+    default_433_wall = [
+        (-0.37, 0.00),
+        (-0.21, -0.20),
+        (-0.23, -0.07),
+        (-0.23, 0.07),
+        (-0.21, 0.20),
+        (-0.04, 0.00),
+        (0.06, -0.15),
+        (0.06, 0.15),
+        (0.25, -0.19),
+        (0.30, 0.00),
+        (0.25, 0.19),
+    ]
+    for p_idx, (pz_off, py_off) in enumerate(default_433_wall, start=1):
         pmat = mats["puck_gold"] if p_idx == 1 else mats["puck_parchment"] if p_idx <= 5 else mats["puck_clay"]
-        puck = add_cylinder(f"Tactical_Puck_{p_idx:02d}", (px, py, 0.013), 0.0075, 0.005, pmat, vertices=20, rot_euler=(math.radians(90.0), 0.0, 0.0))
-        board_parts.append(puck)
+        add_cylinder(
+            f"BestXI_Magnet_{p_idx:02d}",
+            (rw_x - 0.029, 1.56 + py_off, bx_z + pz_off),
+            0.022,
+            0.010,
+            pmat,
+            vertices=24,
+            rot_euler=(0.0, math.radians(90.0), 0.0),
+        )
 
-    for part in board_parts:
-        part.parent = board_root
-
-    board_root.location = config.three_to_blender((tx, ty, tz))
-    board_root.rotation_mode = "XYZ"
-    board_root.rotation_euler = (math.radians(-18.0), 0.0, math.radians(24.0))
-    bpy.context.view_layer.update()
-
-    add_box("Hitbox_Career", (tx, desk_y + 0.16, tz), (0.40, 0.32, 0.28), mats["hitbox"], hide_render=True)
+    add_box("Hitbox_Collections_BestXI", (1.94, 1.56, bx_z), (0.24, 0.88, 1.14), mats["hitbox"], hide_render=True)
 
 
 def build_var2_lighting(v):
@@ -483,8 +581,8 @@ def build_var2_lighting(v):
             aim_object_at(lobj, target_three)
         return lobj
 
-    add_light("Light_BankersLamp_Spot", "SPOT", (-0.84, 1.07, -1.60), v["lamp_spot_energy"], (1.0, 0.66, 0.26), spot_deg=102.0, spot_blend=0.65, target_three=(-0.56, 0.78, -1.26))
-    add_light("Light_BankersLamp_Fill", "POINT", (-0.86, 1.03, -1.56), v["lamp_fill_energy"], (1.0, 0.68, 0.30))
+    add_light("Light_BankersLamp_Spot", "SPOT", (-0.86, 1.07, -1.64), v["lamp_spot_energy"], (1.0, 0.66, 0.26), spot_deg=104.0, spot_blend=0.65, target_three=(-0.60, 0.78, -1.26))
+    add_light("Light_BankersLamp_Fill", "POINT", (-0.88, 1.03, -1.60), v["lamp_fill_energy"], (1.0, 0.68, 0.30))
     add_light("Light_Lamp_WallBounce", "POINT", (-0.98, 1.18, -1.45), 14.0, (1.0, 0.68, 0.32))
     add_light("Light_Overhead_Soft", "AREA", (0.0, 2.78, -0.35), v["overhead_energy"], (1.0, 0.76, 0.48), size=2.2, target_three=(0.0, 0.4, -0.8))
     add_light("Light_Stadium_Spill", "AREA", (0.0, 1.82, -2.14), v["stadium_spill_energy"], (0.56, 0.76, 1.0), size=2.1, target_three=(0.0, 0.80, -0.20))
@@ -493,6 +591,11 @@ def build_var2_lighting(v):
     add_light("Light_Jerseys_L", "SPOT", (-1.64, 2.35, -1.90), je, (1.0, 0.80, 0.52), spot_deg=60.0, spot_blend=0.65, target_three=(-1.64, 1.56, -2.23))
     add_light("Light_Jerseys_R", "SPOT", (1.64, 2.35, -1.90), je, (1.0, 0.80, 0.52), spot_deg=60.0, spot_blend=0.65, target_three=(1.64, 1.56, -2.23))
     add_light("Light_RightDesk_Accent", "SPOT", (0.92, 1.72, -0.92), 18.0, (1.0, 0.78, 0.50), spot_deg=56.0, spot_blend=0.65, target_three=(0.88, 0.84, -1.28))
+
+    # Warm gallery lighting for Left Side Wall & Right Side Wall collections
+    add_light("Light_LeftWall_Gallery", "AREA", (-1.15, 2.35, -0.49), 34.0, (1.0, 0.78, 0.52), size=1.4, target_three=(-2.00, 1.55, -0.49))
+    add_light("Light_RightWall_Tickets", "SPOT", (1.30, 2.18, -1.18), 26.0, (1.0, 0.80, 0.54), spot_deg=68.0, spot_blend=0.65, target_three=(2.00, 1.54, -1.18))
+    add_light("Light_RightWall_BestXI", "SPOT", (1.30, 2.18, 0.08), 26.0, (1.0, 0.80, 0.54), spot_deg=68.0, spot_blend=0.65, target_three=(2.00, 1.54, 0.08))
 
 
 # ---------------------------------------------------------------------------
@@ -688,10 +791,10 @@ def main():
     mats = build_var2_materials(v)
     build_natural_shell(mats, v)
     build_production_workstation(mats)
-    build_production_jerseys_and_tactical_board(mats, v)
+    build_production_jerseys_and_collections(mats, v)
     build_organic_book_stacks(mats)
-    # Add Hitbox_Bookshelf for the desk book stacks
-    add_box("Hitbox_Bookshelf", (0.88, 0.874, -1.27), (0.58, 0.24, 0.38), mats["hitbox"], hide_render=True)
+    # Add Hitbox_Books_Stack for the desk book stacks
+    add_box("Hitbox_Books_Stack", (0.88, 0.874, -1.27), (0.58, 0.24, 0.38), mats["hitbox"], hide_render=True)
     build_var2_lighting(v)
 
     # 1. Render exact camera-matched Cycles posters FIRST (Lamp-ON)
@@ -725,18 +828,22 @@ def main():
         "Baseboard_", "Crown_", "Wainscot_", "Dado_Cap_",
         "Ceiling_Beam_", "Window_Sill", "Window_Header",
         "Window_Mullion_", "Window_Transom", "Curtain_",
-        "Rad_", "Jersey_PictureLight_",
+        "Rad_", "Jersey_PictureLight_", "Jersey_LeftWall_Light_",
+        "Scarf_Rail_", "Pinboard_Felt", "Ticket_Pin_",
+        "RightWall_PictureLight_", "BestXI_Board_Ledge",
     )
     desk_prefixes = (
         "Desk_Top", "Desk_Apron", "Desk_Pedestal_", "Desk_Drawer_",
         "Desk_Pull_", "Desk_Mat", "Desk_Keyboard_Base", "Desk_KeyRow_",
         "Desk_Mouse", "Desk_Coaster", "Desk_Mug_",
-        "Monitor_Bezel_", "Monitor_Stand_",
+        "Monitor_Bezel_", "Monitor_Stand_", "Monitor_Base_",
+        "MacBook_Base", "MacBook_Keyboard", "MacBook_Trackpad", "MacBook_Lid",
+        "Programme_Rack_Side", "Programme_Rack_Back",
+        "SquadSheet_Clipboard_Base", "SquadSheet_Clip_",
         "Lamp_Base_", "Lamp_Collar", "Lamp_Stem", "Lamp_Yoke_Cross",
         "Lamp_Knob_", "Lamp_PullChain", "Lamp_PullFinial",
-        "TT_Foot_", "Audio_Turntable_Body", "Audio_Turntable_TopPlate",
-        "TT_Gimbal_Base", "TT_PitchSlot", "TT_Knob",
-        "Tactical_Board_Frame", "Tactical_Board_Ledge", "Tactical_Easel_Strut_",
+        "Radio_Foot_", "Radio_Cabinet", "Radio_Bezel", "Radio_DialFrame",
+        "Radio_Grille", "Radio_Crest", "Radio_Power_Knob", "Radio_Antenna",
     )
 
     all_mesh_names = [o.name for o in bpy.data.objects if o.type == "MESH"]

@@ -1,7 +1,7 @@
 # NOTES.md — Football Study Portfolio (`Hi-Fi` / `Lo-Fi`)
 
 ## 1. Current Phase & Gate Status
-- **Active Phase:** Phase 2 — High-Craft Blender Study, Cycles Baking & Dynamic Asset Pipeline (**COMPLETE — awaiting user sign-off before Phase 3**).
+- **Active Phase:** V2 Trading-Desk & Diegetic Interaction Upgrade (`SPEC-V2-INTERACTION.md`) — **COMPLETE (Checkpoints 1–3 verified across Desktop `1440×900` & Mobile `390×844`)**.
 - **Reference Audit:** [`docs/reference-audit/felix-audit.md`](docs/reference-audit/felix-audit.md) (with 8 reference screenshots in `docs/reference-audit/`).
 - **Phase 1 Deliverables:**
   - Routing & mode persistence (`src/lib/study/types.ts`, `src/lib/study/routing.ts`): `?room=1` + `#about` / `#experience` / `#projects` / `#books` / `#contact`, `?reading=1`, `localStorage`, WebGL2 & `prefers-reduced-motion` fallback.
@@ -21,7 +21,25 @@
       - Desktop bundle: **`2.86 MB / 8.00 MB` limit** (`study-desktop.glb` `2.38 MB` + `poster-desktop.webp` `85 KB` + `stadium-poster.webp` `365 KB` + `bakedOff` `42 KB`) — **PASSED**.
       - Mobile bundle: **`2.13 MB / 3.50 MB` limit** (`study-mobile.glb` `1.66 MB` + `poster-mobile.webp` `78 KB` + `stadium-poster.webp` `365 KB` + `bakedOff` `42 KB`) — **PASSED**.
     - Football-centric `CareerDrawer.tsx` updated with Transfermarkt-style **Club History & Match Log**, **Academy & Loan Spell**, and interactive **Tactical Shape** pitch zones synced to the 3D magnetic pucks.
-  - Gate D (Hi-Fi HUD, Drawers, Command Palette & Live Monitors): `Pending`
+  - **V2 Checkpoint 1 (Trading Desk, Side-Wall Collections & Camera Rig — Complete, awaiting sign-off):**
+    - Upgraded `blender/config.py`, `blender/build_study.py`, `src/lib/study/types.ts`, `src/lib/study/cameraPresets.ts`, `src/lib/study/routing.ts`, and `src/components/study/StudyCanvas.tsx` to `SPEC-V2-INTERACTION.md` Section 6.2 (83 deterministic meshes + 2 baked shells).
+    - **Trading Desk:** MacBook mid-left (`Screen_MacBook`, `Hitbox_About_MacBook`), low-center Ultrawide (`Screen_Ultrawide`), right-mullion-aligned Vertical Monitor (`Screen_Vertical`), walnut Matchday Programme Rack (`Programme_Rack`, `Programme_Item_01..06`), far-left foreground Matchday Squad Sheet leather clipboard (`SquadSheet_Paper`, `Hitbox_Skills_Clipboard`), preserved right-front book stacks (`Book_Item_01..08`, `Hitbox_Books_Stack`), and far-right rear Vintage Commentary Radio (`Audio_Radio_Hitbox/Dial/Needle/Knob`, replacing the turntable).
+    - **Side Walls:** Left Side Wall Extended Jersey & Scarf Rail (`Jersey_Slot_05..08`, `Scarf_Slot_01..04`, `Hitbox_Collections_LeftWall`); Right Side Wall Match Ticket Pinboard (`Pinboard_Frame`, `Ticket_Stub_01..06`, `Hitbox_Collections_Tickets`) + wall-mounted "My Best XI" Tactical Board (`BestXI_Board_Frame`, `BestXI_Pitch_Canvas`, `BestXI_Magnet_01..11`, `Hitbox_Collections_BestXI`).
+    - **V2 Checkpoint 1 Production Build (`npm run scene:build`):**
+      - Desktop bundle: **`3.18 MB / 8.00 MB` limit** (`study-desktop.glb` `2.66 MB` + `poster-desktop.webp` `104 KB` + `stadium-poster.webp` `365 KB` + `bakedOff` `59 KB`) — **PASSED**.
+      - Mobile bundle: **`2.32 MB / 3.50 MB` limit** (`study-mobile.glb` `1.83 MB` + `poster-mobile.webp` `76 KB` + `stadium-poster.webp` `365 KB` + `bakedOff` `59 KB`) — **PASSED**.
+    - **Visual Audit (`docs/previews/v2-step1-layout/`):** Verified all 16 live WebGL screenshots (`desktop-*` at `1440×900` and `mobile-*` at `390×844`) with 0 console errors, 0 page errors, and all scene assets `200`/`304` (only local `/_vercel/insights/script.js` 404). Temporary Phase 1 drawers disabled in `StudyExperience.tsx` for unobstructed 3D inspection; temporary bottom dock and legacy "Study" labels will be replaced in Checkpoint 3.
+  - **V2 Checkpoint 2 (Diegetic Canvases, Prop Mechanics & Data Wiring — Complete, awaiting sign-off):**
+    - Added `public/data/matchday.json`, `src/content/audio.ts`, `src/content/tickets.ts`, `src/content/bestXI.ts`, and extended `src/content/jerseys.ts` (`wallLocation`, left-wall kits, `SCARVES`), keeping all existing `src/content/*` data intact.
+    - Implemented muted-by-default Web Audio ambient radio synthesizer (`src/lib/study/audioManager.ts`) + 5 modular diegetic controllers (`macbookCanvas.ts`, `tradingMonitors.ts`, `squadSheetCanvas.ts`, `collectionsProps.ts`, `radioController.ts`) wired into `StudyCanvas.tsx`, `StudyExperience.tsx`, and `StudyHud.tsx`.
+    - Fixed `flipY = false` on GLB-bound `CanvasTexture`s (`py = v * height`) and synthesized planar UVs (`ensurePlanarUVs`) for meshes whose solid Blender materials omitted `TEXCOORD_0` (`SquadSheet_Paper`, `Ticket_Stub_01..06`, `Audio_Radio_Dial`, `Programme_Item_01..06`, `Scarf_Slot_01..04`).
+    - **Visual Audit (`docs/previews/v2-step2-interactions/`):** Verified all 12 Desktop (`1440×900`) and Mobile (`390×844`) interactive captures with 0 console errors and `200 OK` for `/data/matchday.json`, GLBs, and `/projects/football-prediction-engine.webp`.
+  - **V2 Checkpoint 3 (Felix-Style HUD, Command Palette, Mobile Sheet & Copy Scrub — Complete & Verified):**
+    - Overhauled `StudyHud.tsx` to match Felix's minimalist layout: Desktop (`>= 768px`) top-left `MERVIN YU`, top-right 5 inverted-pill tabs (`ABOUT · PROJECTS · SKILLS · BOOKS · COLLECTIONS`), bottom-right contextual hotkey hints + utility pills (`BACK TO HI-FI · ESC`, `⌘K`, `LAMP`, `SOUND`, `LO-FI`), zero bottom dock, zero heavy desktop drawers.
+    - Mobile (`< 768px`): Single-row top header (`ABOUT · PROJECTS · SKILLS · BOOKS · COLLECTIONS` + circular `Sound` & `Lo-Fi` icon buttons, unclipped at `390px`), `← HI-FI` / `LAMP` + `⌘K` bottom-left pills, and collapsible warm-dark `MobileInspectionSheet.tsx` synced bidirectionally with every 3D prop via `StudyCanvasApi`.
+    - Added `CommandPalette.tsx` (`Cmd+K` / `Ctrl+K` or `⌘K` pill) indexing all zones, 9 projects, 5 skill categories, 8 shelf books, jerseys, match tickets, Best XI presets, lamp, radio stations, and `Lo-Fi` toggle.
+    - Scrubbed all visible `"Study"` strings across HUD, `ModeToggle.tsx`, `CommandPalette.tsx`, `tickets.ts`, and `/projects` & `/books` (`← Back to Hi-Fi`), and wired backward-compatible hash redirects (`#contact` → `#about` `ONLINE`, `#experience` → `#about` `CAREER & EDU`, `#jerseys` → `#collections`).
+    - **Final QA (`docs/previews/v2-step3-final/`):** `npx tsc --noEmit`, `npm run lint` (`0` errors), and `npm run build` (`8/8` static routes) passed; live Playwright/browser verification confirmed `0` console errors and `0` visible `\bstudy\b` occurrences on `/?room=1`, `/?reading=1`, `/projects`, and `/books`.
 
 ---
 
@@ -69,11 +87,14 @@ Three.js Y-up right-handed meters (`X_b = X, Y_b = -Z, Z_b = Y` in Blender; `sen
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `overview_start` (poster) | `[0.0, 1.34, 0.64]` | `[0.0, 1.34, -1.55]` | `47.6` | `[0.0, 1.44, 1.36]` | `[0.0, 1.10, -1.55]` | `64` |
 | `overview` | `[0.0, 1.32, 0.56]` | `[0.0, 1.34, -1.55]` | `computeDesktopOverviewFov(aspect)` (`47.6` @ `1.60`) | `[0.0, 1.40, 1.22]` | `[0.0, 1.10, -1.55]` | `64` |
-| `OrbitControls` bounds | Azimuth `±79°`, Polar `52°–104°` | Distance `0.32–2.75 m` | Room clamped (`X ±1.82`, `Z -1.95..1.45`) | — | — | — |
-| `workstation` | `[0.22, 1.18, 0.12]` | `[0.34, 1.06, -1.52]` | `40` | `[0.0, 1.24, 0.72]` | `[0.0, 0.74, -1.50]` | `56` |
-| `career` (left-desk tactical board) | `[-0.42, 1.18, -0.58]` | `[-0.72, 0.94, -1.32]` | `38` | `[-0.62, 1.24, -0.45]` | `[-0.92, 0.72, -1.32]` | `54` |
-| `bookshelf` (right-desk book stacks) | `[1.28, 1.24, -0.34]` | `[1.06, 0.88, -1.28]` | `40` | `[0.88, 1.28, -0.32]` | `[0.88, 0.68, -1.28]` | `54` |
-| `jerseys` (front flanks) | `[0.48, 1.56, 1.28]` | `[0.38, 1.50, -2.23]` | `50` | `[0.0, 1.56, 1.55]` | `[0.0, 1.04, -2.23]` | `62` |
+| `OrbitControls` bounds | Azimuth `±117°` (`±0.65π`), Polar `52°–104°` | Distance `0.32–2.75 m` | Room clamped (`X ±1.82`, `Z -1.95..1.45`) | — | — | — |
+| `about` (MacBook) | `[-0.30, 1.07, -0.84]` | `[-0.52, 0.90, -1.45]` | `32` | `[-0.26, 1.09, -0.68]` | `[-0.52, 0.82, -1.45]` | `46` |
+| `projects` (Trading Desk + Rack) | `[0.12, 1.10, -0.32]` | `[0.14, 1.00, -1.62]` | `38` | `[0.14, 1.22, 0.54]` | `[0.14, 0.80, -1.62]` | `56` |
+| `skills` (Squad Sheet Clipboard) | `[-0.74, 1.30, -0.86]` | `[-0.92, 0.80, -1.22]` | `34` | `[-0.70, 1.36, -0.74]` | `[-0.92, 0.70, -1.22]` | `48` |
+| `books` (Desk Book Stacks) | `[1.14, 1.24, -0.44]` | `[0.90, 0.88, -1.32]` | `38` | `[0.88, 1.28, -0.32]` | `[0.88, 0.68, -1.28]` | `54` |
+| `collections-jerseys` (Window + Left Wall) | `[0.72, 1.58, 1.18]` | `[-1.05, 1.54, -1.15]` | `56` | `[0.72, 1.56, 1.10]` | `[-1.20, 1.35, -1.15]` | `66` |
+| `collections-tickets` (Right Wall Pinboard) | `[0.48, 1.56, -1.18]` | `[2.00, 1.56, -1.18]` | `40` | `[-0.15, 1.56, -1.18]` | `[2.00, 1.30, -1.18]` | `62` |
+| `collections-bestxi` (Right Wall Best XI) | `[0.48, 1.56, 0.08]` | `[2.00, 1.56, 0.08]` | `40` | `[-0.15, 1.56, 0.08]` | `[2.00, 1.30, 0.08]` | `62` |
 
 ---
 

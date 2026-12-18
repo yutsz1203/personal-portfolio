@@ -26,7 +26,7 @@ export default function BooksPage() {
             className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-medium text-muted-foreground no-underline transition-colors hover:text-foreground hover:underline"
           >
             <ArrowLeft className="size-3.5" aria-hidden />
-            <span>Back to Study</span>
+            <span>Back to Hi-Fi</span>
           </Link>
         </div>
         <Reveal trigger="mount">

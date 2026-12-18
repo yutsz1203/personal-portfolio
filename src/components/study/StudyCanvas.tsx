@@ -6,49 +6,86 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-import { FEATURED_SHELF_BOOK_TITLES, jerseys } from "@/content/jerseys";
+import { books } from "@/content/books";
+import { FEATURED_SHELF_BOOK_TITLES, jerseys, SCARVES } from "@/content/jerseys";
+import { studyAudioManager } from "@/lib/study/audioManager";
 import {
   computeDesktopOverviewFov,
   getCameraPreset,
   getOverviewStartPreset,
 } from "@/lib/study/cameraPresets";
 import {
+  createBestXIBoardController,
+  createLeftWallTextures,
+  createTicketPinboardController,
+} from "@/lib/study/collectionsProps";
+import {
+  createMacBookScoutingController,
+} from "@/lib/study/macbookCanvas";
+import { createCommentaryRadioController } from "@/lib/study/radioController";
+import { createSquadSheetController } from "@/lib/study/squadSheetCanvas";
+import {
   createLivingStadiumController,
   createRainGlassMaterial,
   type LivingStadiumController,
 } from "@/lib/study/stadiumWindow";
-import {
-  createTacticalBoardController,
-  type TacticalFormationId,
-} from "@/lib/study/tacticalBoard";
-import type { ZoneId } from "@/lib/study/types";
+import { createTradingMonitorsController } from "@/lib/study/tradingMonitors";
+import type {
+  MacBookTab,
+  StudyCanvasApi,
+  StudyCaptionState,
+  ZoneId,
+} from "@/lib/study/types";
 
 interface StudyCanvasProps {
   activeZone: ZoneId;
   reducedMotion: boolean;
   lampOn: boolean;
+  aboutTab: MacBookTab;
   selectedJerseyId: string | null;
   selectedBookTitle: string | null;
-  tacticalFormation: TacticalFormationId;
   onSelectZone: (zone: ZoneId) => void;
   onHoverChange: (label: string | null) => void;
   onToggleLamp: () => void;
   onSelectJersey: (id: string) => void;
   onSelectBook: (title: string) => void;
+  onAboutTabChange: (tab: MacBookTab) => void;
+  onProjectChange: (slug: string | null) => void;
+  onBestXIPresetChange: (index: number) => void;
+  onCaptionChange: (caption: StudyCaptionState | null) => void;
+  onRegisterApi: (api: StudyCanvasApi | null) => void;
   onContextLost: () => void;
 }
 
 const HITBOX_TO_ZONE: Record<string, { zone: ZoneId; label: string }> = {
-  Hitbox_Workstation: {
-    zone: "workstation",
-    label: "Workstation · Projects & Contact",
+  Hitbox_About_MacBook: {
+    zone: "about",
+    label: "MacBook · Scouting Profile",
   },
-  Hitbox_Career: {
-    zone: "career",
-    label: "Tactical Board · Experience & Skills",
+  Hitbox_Projects_Desk: {
+    zone: "projects",
+    label: "Trading Desk · Projects & Odds",
   },
-  Hitbox_Bookshelf: { zone: "bookshelf", label: "Desk Books · Reading List" },
-  Hitbox_Jerseys: { zone: "jerseys", label: "Jersey Wall · About Me" },
+  Hitbox_Skills_Clipboard: {
+    zone: "skills",
+    label: "Squad Sheet · Skills",
+  },
+  Hitbox_Books_Stack: {
+    zone: "books",
+    label: "Desk Books · Reading List",
+  },
+  Hitbox_Collections_LeftWall: {
+    zone: "collections-jerseys",
+    label: "Jerseys & Scarves",
+  },
+  Hitbox_Collections_Tickets: {
+    zone: "collections-tickets",
+    label: "Match Ticket Pinboard",
+  },
+  Hitbox_Collections_BestXI: {
+    zone: "collections-bestxi",
+    label: "My Best XI · Tactical Board",
+  },
 };
 
 const TWEEN_DURATION_MS = 850;
@@ -85,18 +122,84 @@ function disposeObject3D(root: THREE.Object3D): void {
   });
 }
 
+function ensurePlanarUVs(
+  geometry: THREE.BufferGeometry,
+  mode: "xz-plane" | "xy-box" | "zy-box",
+): void {
+  const posAttr = geometry.attributes.position;
+  if (!posAttr) return;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i);
+    const z = posAttr.getZ(i);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  const spanX = Math.max(maxX - minX, 1e-5);
+  const spanY = Math.max(maxY - minY, 1e-5);
+  const spanZ = Math.max(maxZ - minZ, 1e-5);
+  const uvs = new Float32Array(posAttr.count * 2);
+
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i);
+    const z = posAttr.getZ(i);
+    if (mode === "xz-plane") {
+      uvs[i * 2] = (x - minX) / spanX;
+      uvs[i * 2 + 1] = (z - minZ) / spanZ;
+    } else if (mode === "xy-box") {
+      uvs[i * 2] = (x - minX) / spanX;
+      uvs[i * 2 + 1] = (maxY - y) / spanY;
+    } else {
+      // zy-box: Scarf facing +X on Left Wall (left = +Z, right = -Z)
+      uvs[i * 2] = (maxZ - z) / spanZ;
+      uvs[i * 2 + 1] = (maxY - y) / spanY;
+    }
+  }
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+}
+
+function buildBookCaption(title: string): StudyCaptionState {
+  const found = books.find((b) => b.title === title);
+  return {
+    eyebrow: "READING STACK",
+    title,
+    subtitle: found
+      ? `${found.author} · ${found.genres.slice(0, 2).join(" / ")}`
+      : undefined,
+    body: found?.note || "Curated volume from the desk reading stack.",
+    linkLabel: "ALL BOOKS (/books) ↗",
+    linkHref: "/books",
+  };
+}
+
 export function StudyCanvas({
   activeZone,
   reducedMotion,
   lampOn,
+  aboutTab,
   selectedJerseyId,
   selectedBookTitle,
-  tacticalFormation,
   onSelectZone,
   onHoverChange,
   onToggleLamp,
   onSelectJersey,
   onSelectBook,
+  onAboutTabChange,
+  onProjectChange,
+  onBestXIPresetChange,
+  onCaptionChange,
+  onRegisterApi,
   onContextLost,
 }: StudyCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -104,13 +207,13 @@ export function StudyCanvas({
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [contextLost, setContextLost] = useState(false);
 
-  // Keep latest props in refs so the Three.js RAF loop never remounts on state changes
   const activeZoneRef = useRef<ZoneId>(activeZone);
   const reducedMotionRef = useRef<boolean>(reducedMotion);
   const lampOnRef = useRef<boolean>(lampOn);
+  const aboutTabRef = useRef<MacBookTab>(aboutTab);
   const selectedJerseyRef = useRef<string | null>(selectedJerseyId);
   const selectedBookRef = useRef<string | null>(selectedBookTitle);
-  const tacticalFormationRef = useRef<TacticalFormationId>(tacticalFormation);
+  const macbookTabSyncRef = useRef<((tab: MacBookTab) => void) | null>(null);
 
   const callbacksRef = useRef({
     onSelectZone,
@@ -118,6 +221,11 @@ export function StudyCanvas({
     onToggleLamp,
     onSelectJersey,
     onSelectBook,
+    onAboutTabChange,
+    onProjectChange,
+    onBestXIPresetChange,
+    onCaptionChange,
+    onRegisterApi,
     onContextLost,
   });
 
@@ -128,6 +236,11 @@ export function StudyCanvas({
       onToggleLamp,
       onSelectJersey,
       onSelectBook,
+      onAboutTabChange,
+      onProjectChange,
+      onBestXIPresetChange,
+      onCaptionChange,
+      onRegisterApi,
       onContextLost,
     };
   }, [
@@ -136,6 +249,11 @@ export function StudyCanvas({
     onToggleLamp,
     onSelectJersey,
     onSelectBook,
+    onAboutTabChange,
+    onProjectChange,
+    onBestXIPresetChange,
+    onCaptionChange,
+    onRegisterApi,
     onContextLost,
   ]);
 
@@ -156,10 +274,12 @@ export function StudyCanvas({
   }, [selectedBookTitle]);
 
   useEffect(() => {
-    tacticalFormationRef.current = tacticalFormation;
-  }, [tacticalFormation]);
+    aboutTabRef.current = aboutTab;
+    if (macbookTabSyncRef.current) {
+      macbookTabSyncRef.current(aboutTab);
+    }
+  }, [aboutTab]);
 
-  // Ref to trigger camera tween from activeZone changes
   const startZoneTweenRef = useRef<((zone: ZoneId) => void) | null>(null);
 
   useEffect(() => {
@@ -170,7 +290,6 @@ export function StudyCanvas({
     }
   }, [activeZone]);
 
-  // Detect desktop vs mobile viewport aspect
   useEffect(() => {
     const updateViewport = () => {
       setIsMobileViewport(window.innerWidth < window.innerHeight);
@@ -180,7 +299,6 @@ export function StudyCanvas({
     return () => window.removeEventListener("resize", updateViewport);
   }, []);
 
-  // Main vanilla Three.js lifecycle (mounts once per Hi-Fi session)
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -198,51 +316,41 @@ export function StudyCanvas({
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: false,
       powerPreference: "high-performance",
+      alpha: false,
     });
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
     renderer.setPixelRatio(
       Math.min(window.devicePixelRatio || 1, prevMobile ? 1.5 : 2),
     );
     renderer.setSize(width, height, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
-    renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
-    renderer.domElement.dataset.engine = "three.js";
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#100e0c");
+    scene.background = new THREE.Color(0x0c0b0a);
 
-    // Camera starts at overview start pose (matching poster) unless deep-linked
-    const initialZone = activeZoneRef.current;
-    const startPreset =
-      initialZone === "overview" && !reducedMotionRef.current
-        ? getOverviewStartPreset(prevMobile)
-        : getCameraPreset(initialZone, prevMobile);
-
-    const initialAspect = width / height;
-    const initialFov =
-      initialZone === "overview" && !prevMobile
-        ? computeDesktopOverviewFov(initialAspect)
+    const startPreset = getOverviewStartPreset(prevMobile);
+    const startFov =
+      !prevMobile && activeZoneRef.current === "overview"
+        ? computeDesktopOverviewFov(width / height)
         : startPreset.fov;
 
     const camera = new THREE.PerspectiveCamera(
-      initialFov,
-      initialAspect,
-      0.05,
-      50,
+      startFov,
+      width / height,
+      0.08,
+      40,
     );
-
     const currentPos = new THREE.Vector3(...startPreset.position);
     const currentTarget = new THREE.Vector3(...startPreset.target);
-    let currentFov = initialFov;
+    let currentFov = startFov;
     let currentParallaxScale = startPreset.parallaxScale;
-
     camera.position.copy(currentPos);
     camera.lookAt(currentTarget);
 
@@ -255,8 +363,8 @@ export function StudyCanvas({
     controls.enableZoom = true;
     controls.zoomSpeed = 0.95;
     controls.enablePan = false;
-    controls.minAzimuthAngle = -Math.PI * 0.44;
-    controls.maxAzimuthAngle = Math.PI * 0.44;
+    controls.minAzimuthAngle = -Math.PI * 0.65;
+    controls.maxAzimuthAngle = Math.PI * 0.65;
     controls.minPolarAngle = THREE.MathUtils.degToRad(52);
     controls.maxPolarAngle = THREE.MathUtils.degToRad(104);
     controls.minDistance = 0.32;
@@ -274,8 +382,8 @@ export function StudyCanvas({
     controls.addEventListener("start", handleControlsStart);
     controls.addEventListener("end", handleControlsEnd);
 
-    // Restrained fill lights for non-baked dynamic props (books, jerseys, plant, clock, turntable)
-    const hemiLight = new THREE.HemisphereLight(0xdcc7ab, 0x261d17, 0.35);
+    // Restrained fill lights for non-baked dynamic props
+    const hemiLight = new THREE.HemisphereLight(0xdcc7ab, 0x261d17, 0.38);
     scene.add(hemiLight);
 
     const overheadLight = new THREE.PointLight(0xffcfa0, 1.2, 9.5, 1.5);
@@ -283,7 +391,7 @@ export function StudyCanvas({
     scene.add(overheadLight);
 
     const lampLight = new THREE.PointLight(0xffb85c, 1.8, 3.6, 1.8);
-    lampLight.position.set(-0.88, 1.08, -1.58);
+    lampLight.position.set(-0.88, 1.08, -1.62);
     scene.add(lampLight);
 
     const windowLight = new THREE.DirectionalLight(0x8db6ff, 0.65);
@@ -292,13 +400,13 @@ export function StudyCanvas({
     scene.add(windowLight);
     scene.add(windowLight.target);
 
-    const jerseyFill = new THREE.PointLight(0xffd6a5, 1.0, 5.0, 1.7);
-    jerseyFill.position.set(-1.6, 2.25, -0.6);
+    const jerseyFill = new THREE.PointLight(0xffd6a5, 1.0, 5.5, 1.6);
+    jerseyFill.position.set(-1.3, 2.15, -0.5);
     scene.add(jerseyFill);
 
-    const bookFill = new THREE.PointLight(0xffd2a0, 1.0, 5.0, 1.7);
-    bookFill.position.set(1.5, 2.25, -0.85);
-    scene.add(bookFill);
+    const rightWallFill = new THREE.PointLight(0xffd2a0, 1.05, 5.5, 1.6);
+    rightWallFill.position.set(1.25, 2.15, -0.55);
+    scene.add(rightWallFill);
 
     // Baked Cycles lightmap crossfade (Lamp-ON <-> Lamp-OFF)
     const texLoader = new THREE.TextureLoader();
@@ -371,10 +479,53 @@ export function StudyCanvas({
       });
     }
 
+    // Diegetic V2 Controllers
+    const macbookCtrl = createMacBookScoutingController({
+      onNavigateZone: (z) => callbacksRef.current.onSelectZone(z),
+      onToggleLamp: () => callbacksRef.current.onToggleLamp(),
+      onToggleRadio: () => studyAudioManager.toggle(),
+      onCycleStation: () => studyAudioManager.cycleStation(),
+    });
+    macbookCtrl.setTab(aboutTabRef.current);
+    macbookTabSyncRef.current = (t) => macbookCtrl.setTab(t);
+
+    const tradingCtrl = createTradingMonitorsController();
+    const squadCtrl = createSquadSheetController((slug) => {
+      tradingCtrl.selectByProjectSlug(slug);
+      callbacksRef.current.onProjectChange(slug);
+      callbacksRef.current.onSelectZone("projects");
+    });
+    const ticketCtrl = createTicketPinboardController();
+    const bestXICtrl = createBestXIBoardController();
+    const leftWallTextures = createLeftWallTextures();
+    const radioCtrl = createCommentaryRadioController();
+
+    function syncSelectedProject(): void {
+      const idx = tradingCtrl.getSelectedIndex();
+      callbacksRef.current.onProjectChange(
+        idx !== null ? (tradingCtrl.programmeProjects[idx]?.slug ?? null) : null,
+      );
+    }
+
+    const unsubAudio = studyAudioManager.subscribe((st) => {
+      radioCtrl.syncAudioState(st);
+    });
+
     // Named scene references
     let loadedModel: THREE.Object3D | null = null;
     const zoneHitboxes: THREE.Object3D[] = [];
     const jerseyHitMeshes: { mesh: THREE.Object3D; jerseyId: string }[] = [];
+    const scarfHitMeshes: { mesh: THREE.Object3D; scarfIdx: number }[] = [];
+    const ticketHitMeshes: { mesh: THREE.Object3D; ticketIdx: number }[] = [];
+    const magnetHitMeshes: { mesh: THREE.Object3D; playerIdx: number }[] = [];
+    const programmeHitMeshes: { mesh: THREE.Object3D; idx: number }[] = [];
+
+    let screenMacBookMesh: THREE.Mesh | null = null;
+    let screenUltrawideMesh: THREE.Mesh | null = null;
+    let screenVerticalMesh: THREE.Mesh | null = null;
+    let squadPaperMesh: THREE.Mesh | null = null;
+    let bestXIPitchMesh: THREE.Mesh | null = null;
+
     interface BookEntry {
       obj: THREE.Object3D;
       title: string;
@@ -391,21 +542,11 @@ export function StudyCanvas({
     let lampShadeMesh: THREE.Mesh | null = null;
     let lampGlowPool: THREE.Object3D | null = null;
     let audioHitbox: THREE.Object3D | null = null;
-    let audioPlatter: THREE.Object3D | null = null;
-    let audioTonearmPivot: THREE.Object3D | null = null;
-    let audioLedMesh: THREE.Mesh | null = null;
-    let audioPlayingDemo = false;
-    let platterSpinSpeed = 0;
+    let audioDialMesh: THREE.Mesh | null = null;
+    let audioKnobObj: THREE.Object3D | null = null;
 
-    // Living Kai Tak Stadium + Rain Glass + Tactical Board controllers
     let stadiumCtrl: LivingStadiumController | null = null;
     let rainGlassMat: THREE.ShaderMaterial | null = null;
-    const tacticalBoardCtrl = createTacticalBoardController();
-    let lastFormationApplied: TacticalFormationId | null = null;
-    const tacticalPucks: {
-      obj: THREE.Object3D;
-      baseZ: number;
-    }[] = [];
 
     const bookDisplayPos = new THREE.Vector3(0.64, 0.94, -1.04);
     const bookDisplayQuat = new THREE.Quaternion().multiplyQuaternions(
@@ -418,6 +559,138 @@ export function StudyCanvas({
         1.22,
       ),
     );
+
+    // Track active collection selection for keyboard cycling
+    let collectionGalleryIdx = 0;
+
+    function emitJerseyCaption(id: string): void {
+      const j = jerseys.find((item) => item.id === id);
+      if (!j) return;
+      callbacksRef.current.onCaptionChange({
+        eyebrow:
+          j.wallLocation === "window"
+            ? "WINDOW FLANK KIT"
+            : "LEFT GALLERY KIT",
+        title: `${j.clubOrTeam} — ${j.kitName}`,
+        subtitle: j.season,
+        body: j.note,
+      });
+    }
+
+    function emitScarfCaption(idx: number): void {
+      const s = SCARVES[idx];
+      if (!s) return;
+      callbacksRef.current.onCaptionChange({
+        eyebrow: "MATCHDAY SCARF",
+        title: `${s.clubOrTeam} — ${s.label}`,
+        body: s.note,
+      });
+    }
+
+    function emitTicketCaption(idx: number): void {
+      ticketCtrl.selectTicket(idx);
+      const t = ticketCtrl.getSelectedTicket();
+      if (!t) return;
+      callbacksRef.current.onCaptionChange({
+        eyebrow: `${t.competition.toUpperCase()} · ${t.dateLabel}`,
+        title: t.matchTitle,
+        subtitle: `${t.stadium} (${t.location}) · ${t.seatLabel}`,
+        body: t.note,
+      });
+    }
+
+    function emitBestXICaption(): void {
+      const preset = bestXICtrl.getPreset();
+      const pIdx = bestXICtrl.getSelectedPlayerIndex() ?? 0;
+      const pl = preset.players[pIdx] ?? preset.players[0];
+      callbacksRef.current.onCaptionChange({
+        eyebrow: `${preset.label} · ${preset.formation}`,
+        title: `#${pl.number} ${pl.fullName} (${pl.position})`,
+        subtitle: pl.clubOrEra,
+        body: pl.note,
+      });
+    }
+
+    function cycleBooksBy(dir: -1 | 1): void {
+      const curIdx = selectedBookRef.current
+        ? FEATURED_SHELF_BOOK_TITLES.indexOf(selectedBookRef.current)
+        : -1;
+      const nextIdx =
+        (curIdx + dir + FEATURED_SHELF_BOOK_TITLES.length) %
+        FEATURED_SHELF_BOOK_TITLES.length;
+      const nextTitle = FEATURED_SHELF_BOOK_TITLES[nextIdx];
+      callbacksRef.current.onSelectBook(nextTitle);
+      callbacksRef.current.onCaptionChange(buildBookCaption(nextTitle));
+    }
+
+    function cycleGalleryBy(dir: -1 | 1): void {
+      const total = jerseys.length + SCARVES.length;
+      collectionGalleryIdx =
+        (collectionGalleryIdx + dir + total) % total;
+      if (collectionGalleryIdx < jerseys.length) {
+        const j = jerseys[collectionGalleryIdx];
+        callbacksRef.current.onSelectJersey(j.id);
+        emitJerseyCaption(j.id);
+      } else {
+        emitScarfCaption(collectionGalleryIdx - jerseys.length);
+      }
+    }
+
+    callbacksRef.current.onRegisterApi({
+      setAboutTab: (tab) => {
+        macbookCtrl.setTab(tab);
+        callbacksRef.current.onAboutTabChange(tab);
+      },
+      selectProject: (slug) => {
+        if (slug === null) {
+          tradingCtrl.selectProgramme(null);
+        } else {
+          tradingCtrl.selectByProjectSlug(slug);
+        }
+        syncSelectedProject();
+      },
+      setSkillCategory: (index) => {
+        squadCtrl.setCategoryFilter(index);
+      },
+      selectBook: (title) => {
+        callbacksRef.current.onSelectBook(title);
+        callbacksRef.current.onCaptionChange(buildBookCaption(title));
+      },
+      cycleBook: cycleBooksBy,
+      selectJersey: (id) => {
+        callbacksRef.current.onSelectJersey(id);
+        emitJerseyCaption(id);
+      },
+      cycleJerseyGallery: cycleGalleryBy,
+      selectTicket: (index) => {
+        emitTicketCaption(index);
+      },
+      cycleTicket: (dir) => {
+        ticketCtrl.cycleTicket(dir);
+        const tk = ticketCtrl.getSelectedTicket();
+        if (tk) {
+          callbacksRef.current.onCaptionChange({
+            eyebrow: `${tk.competition.toUpperCase()} · ${tk.dateLabel}`,
+            title: tk.matchTitle,
+            subtitle: `${tk.stadium} (${tk.location}) · ${tk.seatLabel}`,
+            body: tk.note,
+          });
+        }
+      },
+      setBestXIPreset: (index) => {
+        bestXICtrl.setPresetIndex(index);
+        callbacksRef.current.onBestXIPresetChange(index);
+        emitBestXICaption();
+      },
+      selectBestXIPlayer: (index) => {
+        bestXICtrl.selectPlayer(index);
+        emitBestXICaption();
+      },
+      cycleBestXIPlayer: (dir) => {
+        bestXICtrl.cyclePlayer(dir);
+        emitBestXICaption();
+      },
+    });
 
     // Hover highlight tracking
     const highlightedMeshes = new Map<
@@ -455,7 +728,6 @@ export function StudyCanvas({
       }
     }
 
-    // Camera tween state (cancellable mid-flight)
     interface TweenState {
       active: boolean;
       isSettle: boolean;
@@ -493,6 +765,24 @@ export function StudyCanvas({
         zone === "overview" && !mob
           ? computeDesktopOverviewFov(camera.aspect)
           : targetPreset.fov;
+
+      if (zone === "overview" || zone === "about" || zone === "projects" || zone === "skills") {
+        callbacksRef.current.onCaptionChange(null);
+      } else if (zone === "books") {
+        const cur = selectedBookRef.current ?? FEATURED_SHELF_BOOK_TITLES[0];
+        if (!selectedBookRef.current) callbacksRef.current.onSelectBook(cur);
+        callbacksRef.current.onCaptionChange(buildBookCaption(cur));
+      } else if (zone === "collections-jerseys") {
+        const cur = selectedJerseyRef.current ?? jerseys[0].id;
+        emitJerseyCaption(cur);
+      } else if (zone === "collections-tickets") {
+        emitTicketCaption(0);
+      } else if (zone === "collections-bestxi") {
+        if (bestXICtrl.getSelectedPlayerIndex() === null) {
+          bestXICtrl.selectPlayer(0);
+        }
+        emitBestXICaption();
+      }
 
       if (reducedMotionRef.current) {
         tween.active = false;
@@ -553,15 +843,6 @@ export function StudyCanvas({
         loadedModel = gltf.scene;
         scene.add(loadedModel);
 
-        // Hide unused jersey slots beyond jerseys.length (Jersey_Slot_05..06)
-        for (let i = jerseys.length + 1; i <= 6; i++) {
-          const unusedSlot = loadedModel.getObjectByName(
-            `Jersey_Slot_${String(i).padStart(2, "0")}`,
-          );
-          if (unusedSlot) unusedSlot.visible = false;
-        }
-
-        // Collect deterministic interactive meshes
         loadedModel.traverse((obj) => {
           const name = obj.name;
 
@@ -596,33 +877,40 @@ export function StudyCanvas({
               map: stadiumCtrl.texture,
               toneMapped: false,
             });
-          } else if (name === "Tactical_Board_Surface" && obj instanceof THREE.Mesh) {
-            if (!obj.geometry.attributes.uv && obj.geometry.attributes.position) {
-              const posAttr = obj.geometry.attributes.position;
-              const uvs = new Float32Array(posAttr.count * 2);
-              for (let i = 0; i < posAttr.count; i++) {
-                const vx = posAttr.getX(i);
-                const vz = posAttr.getZ(i);
-                uvs[i * 2] = THREE.MathUtils.clamp((vx + 0.17) / 0.34, 0, 1);
-                uvs[i * 2 + 1] = THREE.MathUtils.clamp((vz + 0.115) / 0.23, 0, 1);
-              }
-              obj.geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-            }
-            tacticalBoardCtrl.setFormation(tacticalFormationRef.current, 0);
-            tacticalBoardCtrl.update(0, true);
-            lastFormationApplied = tacticalFormationRef.current;
+          } else if (name === "Screen_MacBook" && obj instanceof THREE.Mesh) {
+            screenMacBookMesh = obj;
             obj.material = new THREE.MeshBasicMaterial({
-              map: tacticalBoardCtrl.texture,
+              map: macbookCtrl.texture,
               toneMapped: false,
             });
-          } else if (name.startsWith("Tactical_Puck_")) {
-            const puckNum = Number.parseInt(name.slice(-2), 10);
-            if (!Number.isNaN(puckNum) && puckNum >= 1 && puckNum <= 11) {
-              tacticalPucks[puckNum - 1] = {
-                obj,
-                baseZ: obj.position.z,
-              };
+          } else if (name === "Screen_Ultrawide" && obj instanceof THREE.Mesh) {
+            screenUltrawideMesh = obj;
+            obj.material = new THREE.MeshBasicMaterial({
+              map: tradingCtrl.ultrawideTexture,
+              toneMapped: false,
+            });
+          } else if (name === "Screen_Vertical" && obj instanceof THREE.Mesh) {
+            screenVerticalMesh = obj;
+            obj.material = new THREE.MeshBasicMaterial({
+              map: tradingCtrl.verticalTexture,
+              toneMapped: false,
+            });
+          } else if (name.startsWith("Programme_Item_")) {
+            const idx = Number.parseInt(name.slice(-2), 10) - 1;
+            if (!Number.isNaN(idx) && idx >= 0 && idx < 6) {
+              if (obj instanceof THREE.Mesh) {
+                ensurePlanarUVs(obj.geometry, "xy-box");
+              }
+              tradingCtrl.registerProgrammeMesh(idx, obj);
+              programmeHitMeshes.push({ mesh: obj, idx });
             }
+          } else if (name === "SquadSheet_Paper" && obj instanceof THREE.Mesh) {
+            ensurePlanarUVs(obj.geometry, "xz-plane");
+            squadPaperMesh = obj;
+            obj.material = new THREE.MeshBasicMaterial({
+              map: squadCtrl.texture,
+              toneMapped: false,
+            });
           } else if (name === "Baked_Room_Shell" && obj instanceof THREE.Mesh) {
             const prevMat = obj.material as THREE.MeshStandardMaterial | undefined;
             const mapOn = prevMat?.emissiveMap ?? prevMat?.map ?? null;
@@ -638,7 +926,7 @@ export function StudyCanvas({
           } else if (name === "Lamp_Glow_Pool") {
             obj.visible = false;
             lampGlowPool = obj;
-          } else if (name === "Audio_Speaker_Hitbox") {
+          } else if (name === "Audio_Radio_Hitbox") {
             if (obj instanceof THREE.Mesh) {
               obj.material = new THREE.MeshBasicMaterial({
                 transparent: true,
@@ -647,17 +935,64 @@ export function StudyCanvas({
               });
             }
             audioHitbox = obj;
-          } else if (name === "Audio_Turntable_Platter") {
-            audioPlatter = obj;
-          } else if (name === "Audio_Tonearm_Pivot") {
-            audioTonearmPivot = obj;
-          } else if (name === "Audio_Speaker_LED" && obj instanceof THREE.Mesh) {
-            audioLedMesh = obj;
-          } else if (name.startsWith("Jersey_Canvas_")) {
+          } else if (name === "Audio_Radio_Dial" && obj instanceof THREE.Mesh) {
+            ensurePlanarUVs(obj.geometry, "xz-plane");
+            audioDialMesh = obj;
+            radioCtrl.registerDial(obj);
+          } else if (name === "Audio_Radio_Needle") {
+            radioCtrl.registerNeedle(obj);
+          } else if (name === "Audio_Radio_Knob") {
+            audioKnobObj = obj;
+            radioCtrl.registerKnob(obj);
+          } else if (name.startsWith("Jersey_Canvas_") && obj instanceof THREE.Mesh) {
             const slotNum = Number.parseInt(name.slice(-2), 10);
             const item = jerseys[slotNum - 1];
             if (item) {
+              if (item.wallLocation === "left-wall") {
+                const tex = leftWallTextures.jerseyTextures.get(item.id);
+                if (tex) {
+                  obj.material = new THREE.MeshStandardMaterial({
+                    map: tex,
+                    roughness: 0.56,
+                  });
+                }
+              }
               jerseyHitMeshes.push({ mesh: obj, jerseyId: item.id });
+            }
+          } else if (name.startsWith("Scarf_Slot_") && obj instanceof THREE.Mesh) {
+            const scarfIdx = Number.parseInt(name.slice(-2), 10) - 1;
+            const scarf = SCARVES[scarfIdx];
+            if (scarf) {
+              ensurePlanarUVs(obj.geometry, "zy-box");
+              const tex = leftWallTextures.scarfTextures.get(scarf.id);
+              if (tex) {
+                obj.material = new THREE.MeshStandardMaterial({
+                  map: tex,
+                  roughness: 0.85,
+                });
+              }
+              scarfHitMeshes.push({ mesh: obj, scarfIdx });
+            }
+          } else if (name.startsWith("Ticket_Stub_")) {
+            const tIdx = Number.parseInt(name.slice(-2), 10) - 1;
+            if (!Number.isNaN(tIdx) && tIdx >= 0 && tIdx < 6) {
+              if (obj instanceof THREE.Mesh) {
+                ensurePlanarUVs(obj.geometry, "xz-plane");
+              }
+              ticketCtrl.registerStub(tIdx, obj);
+              ticketHitMeshes.push({ mesh: obj, ticketIdx: tIdx });
+            }
+          } else if (name === "BestXI_Pitch_Canvas" && obj instanceof THREE.Mesh) {
+            bestXIPitchMesh = obj;
+            obj.material = new THREE.MeshBasicMaterial({
+              map: bestXICtrl.texture,
+              toneMapped: false,
+            });
+          } else if (name.startsWith("BestXI_Magnet_")) {
+            const pIdx = Number.parseInt(name.slice(-2), 10) - 1;
+            if (!Number.isNaN(pIdx) && pIdx >= 0 && pIdx < 11) {
+              bestXICtrl.registerMagnet(pIdx, obj);
+              magnetHitMeshes.push({ mesh: obj, playerIdx: pIdx });
             }
           } else if (name.startsWith("Book_Item_")) {
             const bookNum = Number.parseInt(name.slice(-2), 10);
@@ -682,23 +1017,23 @@ export function StudyCanvas({
           }
         });
 
-        // First rendered frame triggers 350ms poster crossfade + 1.2s entry settle
         renderer.render(scene, camera);
         requestAnimationFrame(() => {
           if (disposed) return;
           setSceneReady(true);
           if (activeZoneRef.current === "overview" && !reducedMotionRef.current) {
             startTweenToZone("overview", true);
+          } else if (activeZoneRef.current !== "overview") {
+            startTweenToZone(activeZoneRef.current, false);
           }
         });
       },
       undefined,
       (error) => {
-        console.error("[StudyCanvas] Failed to load greybox GLB:", error);
+        console.error("[StudyCanvas] Failed to load GLB:", error);
       },
     );
 
-    // Pointer parallax & raycasting
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2(0, 0);
     let targetParallaxX = 0;
@@ -719,41 +1054,124 @@ export function StudyCanvas({
       const targets: THREE.Object3D[] = [];
       const zone = activeZoneRef.current;
 
-      if (zone === "jerseys") {
-        for (const j of jerseyHitMeshes) targets.push(j.mesh);
+      if (zone === "about" && screenMacBookMesh) {
+        targets.push(screenMacBookMesh);
       }
-      if (zone === "bookshelf" || zone === "overview") {
+      if (zone === "projects") {
+        for (const p of programmeHitMeshes) targets.push(p.mesh);
+        if (screenUltrawideMesh) targets.push(screenUltrawideMesh);
+        if (screenVerticalMesh) targets.push(screenVerticalMesh);
+      }
+      if (zone === "skills" && squadPaperMesh) {
+        targets.push(squadPaperMesh);
+      }
+      if (zone === "collections-jerseys") {
+        for (const j of jerseyHitMeshes) targets.push(j.mesh);
+        for (const s of scarfHitMeshes) targets.push(s.mesh);
+      }
+      if (zone === "collections-tickets") {
+        for (const t of ticketHitMeshes) targets.push(t.mesh);
+      }
+      if (zone === "collections-bestxi") {
+        for (const m of magnetHitMeshes) targets.push(m.mesh);
+        if (bestXIPitchMesh) targets.push(bestXIPitchMesh);
+      }
+      if (zone === "books" || zone === "overview") {
         for (const b of bookHitMeshes) targets.push(b.mesh);
       }
 
       if (lampHitbox) targets.push(lampHitbox);
+      if (audioDialMesh) targets.push(audioDialMesh);
+      if (audioKnobObj) targets.push(audioKnobObj);
       if (audioHitbox) targets.push(audioHitbox);
       for (const hb of zoneHitboxes) targets.push(hb);
       return targets;
     }
 
-    function pickHit(clientX: number, clientY: number): {
-      kind: "zone" | "lamp" | "audio" | "jersey" | "book" | "none";
+    interface PickResult {
+      kind:
+        | "zone"
+        | "lamp"
+        | "radio-toggle"
+        | "radio-tune"
+        | "macbook-screen"
+        | "ultrawide-screen"
+        | "vertical-screen"
+        | "programme"
+        | "squad-sheet"
+        | "jersey"
+        | "scarf"
+        | "ticket"
+        | "bestxi-magnet"
+        | "bestxi-pitch"
+        | "book"
+        | "none";
       zone?: ZoneId;
       label?: string;
+      uv?: THREE.Vector2;
+      idx?: number;
       jerseyId?: string;
       bookTitle?: string;
       bookEntry?: BookEntry;
       mesh?: THREE.Mesh;
-    } {
+    }
+
+    function pickHit(clientX: number, clientY: number): PickResult {
       updatePointerNdc(clientX, clientY);
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(getRaycastTargets(), false);
       if (hits.length === 0) return { kind: "none" };
 
-      // Prefer specific interactive props (lamp, turntable, jersey, book) over outer zone hitboxes
       for (const hit of hits) {
         const obj = hit.object;
         if (obj === lampHitbox) {
           return { kind: "lamp", label: "Banker's Lamp · Toggle Light" };
         }
+        if (obj === audioDialMesh || obj === audioKnobObj) {
+          const st = studyAudioManager.getState();
+          return {
+            kind: "radio-tune",
+            label: `Commentary Radio · ${st.station.label} (Click to Tune)`,
+          };
+        }
         if (obj === audioHitbox) {
-          return { kind: "audio", label: "Turntable · Toggle Vinyl Spin" };
+          const st = studyAudioManager.getState();
+          return {
+            kind: "radio-toggle",
+            label: st.playing
+              ? `Commentary Radio · ${st.station.stationFreq} (Click to Mute)`
+              : "Commentary Radio · Click to Play",
+          };
+        }
+        if (obj === screenMacBookMesh) {
+          return {
+            kind: "macbook-screen",
+            uv: hit.uv,
+            label: "MacBook · Click Tabs, Links or Type Command",
+          };
+        }
+        const progMatch = programmeHitMeshes.find((p) => p.mesh === obj);
+        if (progMatch) {
+          const proj = tradingCtrl.programmeProjects[progMatch.idx];
+          return {
+            kind: "programme",
+            idx: progMatch.idx,
+            label: proj ? `Dossier NO. 0${progMatch.idx + 1} · ${proj.name}` : "Programme",
+            mesh: obj instanceof THREE.Mesh ? obj : undefined,
+          };
+        }
+        if (obj === screenUltrawideMesh) {
+          return { kind: "ultrawide-screen", uv: hit.uv, label: "Ultrawide Monitor" };
+        }
+        if (obj === screenVerticalMesh) {
+          return { kind: "vertical-screen", uv: hit.uv, label: "Vertical Scouting Monitor" };
+        }
+        if (obj === squadPaperMesh) {
+          return {
+            kind: "squad-sheet",
+            uv: hit.uv,
+            label: "Matchday Squad Sheet · Click Category or Skill",
+          };
         }
         const jerseyMatch = jerseyHitMeshes.find((j) => j.mesh === obj);
         if (jerseyMatch) {
@@ -763,6 +1181,44 @@ export function StudyCanvas({
             jerseyId: jerseyMatch.jerseyId,
             label: jersey ? `${jersey.clubOrTeam} · ${jersey.kitName}` : "Jersey",
             mesh: obj instanceof THREE.Mesh ? obj : undefined,
+          };
+        }
+        const scarfMatch = scarfHitMeshes.find((s) => s.mesh === obj);
+        if (scarfMatch) {
+          const sc = SCARVES[scarfMatch.scarfIdx];
+          return {
+            kind: "scarf",
+            idx: scarfMatch.scarfIdx,
+            label: sc ? `${sc.clubOrTeam} · ${sc.label}` : "Matchday Scarf",
+            mesh: obj instanceof THREE.Mesh ? obj : undefined,
+          };
+        }
+        const ticketMatch = ticketHitMeshes.find((t) => t.mesh === obj);
+        if (ticketMatch) {
+          const tk = ticketCtrl.getSelectedTicket();
+          void tk;
+          return {
+            kind: "ticket",
+            idx: ticketMatch.ticketIdx,
+            label: "Match Ticket Stub · Click to Inspect",
+            mesh: obj instanceof THREE.Mesh ? obj : undefined,
+          };
+        }
+        const magMatch = magnetHitMeshes.find((m) => m.mesh === obj);
+        if (magMatch) {
+          const pl = bestXICtrl.getPreset().players[magMatch.playerIdx];
+          return {
+            kind: "bestxi-magnet",
+            idx: magMatch.playerIdx,
+            label: pl ? `#${pl.number} ${pl.fullName} · ${pl.position}` : "Player Magnet",
+            mesh: obj instanceof THREE.Mesh ? obj : undefined,
+          };
+        }
+        if (obj === bestXIPitchMesh) {
+          return {
+            kind: "bestxi-pitch",
+            uv: hit.uv,
+            label: "My Best XI · Click Preset Tab",
           };
         }
         const bookMatch = bookHitMeshes.find((b) => b.mesh === obj);
@@ -827,11 +1283,15 @@ export function StudyCanvas({
         callbacksRef.current.onHoverChange(null);
         applyHoverHighlight(null);
         hoveredBookEntry = null;
+        tradingCtrl.setHoveredProgramme(null);
       } else {
         renderer.domElement.style.cursor = "pointer";
         callbacksRef.current.onHoverChange(hit.label ?? null);
         applyHoverHighlight(hit.mesh ?? null);
         hoveredBookEntry = hit.bookEntry ?? null;
+        tradingCtrl.setHoveredProgramme(
+          hit.kind === "programme" && hit.idx !== undefined ? hit.idx : null,
+        );
       }
     }
 
@@ -851,41 +1311,116 @@ export function StudyCanvas({
         e.clientY - pointerDownPos.y,
       );
       pointerDownPos = null;
-      if (dist > 8) return; // Dragged rather than clicked
+      if (dist > 8) return;
 
       const hit = pickHit(e.clientX, e.clientY);
-      if (hit.kind === "lamp") {
-        callbacksRef.current.onToggleLamp();
-        return;
-      }
-      if (hit.kind === "audio") {
-        audioPlayingDemo = !audioPlayingDemo;
-        return;
-      }
-      if (hit.kind === "jersey" && hit.jerseyId) {
-        callbacksRef.current.onSelectJersey(hit.jerseyId);
-        return;
-      }
-      if (hit.kind === "book" && hit.bookTitle) {
-        callbacksRef.current.onSelectBook(hit.bookTitle);
-        return;
-      }
-      if (hit.kind === "zone" && hit.zone) {
-        callbacksRef.current.onSelectZone(hit.zone);
-        return;
-      }
-
-      // Click outside active zone returns to overview
-      if (activeZoneRef.current !== "overview") {
-        callbacksRef.current.onSelectZone("overview");
+      switch (hit.kind) {
+        case "lamp":
+          callbacksRef.current.onToggleLamp();
+          return;
+        case "radio-tune":
+          studyAudioManager.cycleStation();
+          return;
+        case "radio-toggle":
+          studyAudioManager.toggle();
+          return;
+        case "macbook-screen":
+          if (hit.uv) {
+            macbookCtrl.handleUvClick(hit.uv.x, hit.uv.y);
+            callbacksRef.current.onAboutTabChange(macbookCtrl.getTab());
+          }
+          return;
+        case "programme":
+          if (hit.idx !== undefined) {
+            const cur = tradingCtrl.getSelectedIndex();
+            tradingCtrl.selectProgramme(cur === hit.idx ? null : hit.idx);
+            syncSelectedProject();
+          }
+          return;
+        case "ultrawide-screen":
+          if (hit.uv) {
+            tradingCtrl.handleUltrawideUvClick(hit.uv.x, hit.uv.y);
+            syncSelectedProject();
+          }
+          return;
+        case "vertical-screen":
+          if (hit.uv) {
+            tradingCtrl.handleVerticalUvClick(hit.uv.x, hit.uv.y);
+            syncSelectedProject();
+          }
+          return;
+        case "squad-sheet":
+          if (hit.uv) squadCtrl.handleUvClick(hit.uv.x, hit.uv.y);
+          return;
+        case "jersey":
+          if (hit.jerseyId) {
+            callbacksRef.current.onSelectJersey(hit.jerseyId);
+            emitJerseyCaption(hit.jerseyId);
+          }
+          return;
+        case "scarf":
+          if (hit.idx !== undefined) {
+            emitScarfCaption(hit.idx);
+          }
+          return;
+        case "ticket":
+          if (hit.idx !== undefined) {
+            emitTicketCaption(hit.idx);
+          }
+          return;
+        case "bestxi-magnet":
+          if (hit.idx !== undefined) {
+            bestXICtrl.selectPlayer(hit.idx);
+            emitBestXICaption();
+          }
+          return;
+        case "bestxi-pitch":
+          if (hit.uv && bestXICtrl.handlePitchUvClick(hit.uv.x, hit.uv.y)) {
+            const nextPresetId = bestXICtrl.getPreset().id;
+            callbacksRef.current.onBestXIPresetChange(
+              nextPresetId === "chelsea" ? 1 : 0,
+            );
+            emitBestXICaption();
+          }
+          return;
+        case "book":
+          if (hit.bookTitle) {
+            callbacksRef.current.onSelectBook(hit.bookTitle);
+            callbacksRef.current.onCaptionChange(buildBookCaption(hit.bookTitle));
+          }
+          return;
+        case "zone":
+          if (hit.zone) callbacksRef.current.onSelectZone(hit.zone);
+          return;
+        default:
+          if (activeZoneRef.current !== "overview") {
+            callbacksRef.current.onSelectZone("overview");
+          }
       }
     }
 
-    function handleWheel(): void {
+    function handleWheel(e: WheelEvent): void {
       skipSettleIfActive();
+      if (activeZoneRef.current === "about") {
+        const hit = pickHit(e.clientX, e.clientY);
+        if (hit.kind === "macbook-screen") {
+          macbookCtrl.scrollBy(e.deltaY * 0.6);
+        }
+      }
     }
 
     function handleKeyDown(e: KeyboardEvent): void {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
       skipSettleIfActive();
       if (e.key === "Escape") {
         e.preventDefault();
@@ -893,6 +1428,135 @@ export function StudyCanvas({
           callbacksRef.current.onSelectZone("overview");
         } else {
           startTweenToZone("overview", false);
+        }
+        return;
+      }
+
+      const zone = activeZoneRef.current;
+
+      if (zone === "about") {
+        if (macbookCtrl.handleKeyInput(e.key)) {
+          e.preventDefault();
+          callbacksRef.current.onAboutTabChange(macbookCtrl.getTab());
+        }
+        return;
+      }
+
+      if (zone === "projects") {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          tradingCtrl.cycleProgramme(e.key === "ArrowDown" ? 1 : -1);
+          syncSelectedProject();
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          tradingCtrl.cycleSlide(e.key === "ArrowRight" ? 1 : -1);
+        } else if (e.key === "0") {
+          e.preventDefault();
+          tradingCtrl.selectProgramme(null);
+          syncSelectedProject();
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          tradingCtrl.activatePrimaryLink();
+        }
+        return;
+      }
+
+      if (zone === "skills") {
+        if (e.key >= "1" && e.key <= "6") {
+          e.preventDefault();
+          squadCtrl.setCategoryFilter(Number.parseInt(e.key, 10) - 1);
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          squadCtrl.cycleCategory(1);
+        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          squadCtrl.moveSkillSelection(e.key === "ArrowDown" ? 1 : -1);
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          squadCtrl.jumpToSelectedProject();
+        }
+        return;
+      }
+
+      if (zone === "books") {
+        if (
+          e.key === "ArrowUp" ||
+          e.key === "ArrowDown" ||
+          e.key === "ArrowLeft" ||
+          e.key === "ArrowRight"
+        ) {
+          e.preventDefault();
+          const dir =
+            e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
+          cycleBooksBy(dir);
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          window.open("/books", "_self");
+        }
+        return;
+      }
+
+      if (zone === "collections-jerseys") {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          cycleGalleryBy(e.key === "ArrowRight" ? 1 : -1);
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          callbacksRef.current.onSelectZone("collections-tickets");
+        }
+        return;
+      }
+
+      if (zone === "collections-tickets") {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          ticketCtrl.cycleTicket(e.key === "ArrowRight" ? 1 : -1);
+          const tk = ticketCtrl.getSelectedTicket();
+          if (tk) {
+            callbacksRef.current.onCaptionChange({
+              eyebrow: `${tk.competition.toUpperCase()} · ${tk.dateLabel}`,
+              title: tk.matchTitle,
+              subtitle: `${tk.stadium} (${tk.location}) · ${tk.seatLabel}`,
+              body: tk.note,
+            });
+          }
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          callbacksRef.current.onSelectZone("collections-bestxi");
+        }
+        return;
+      }
+
+      if (zone === "collections-bestxi") {
+        if (e.key === "1" || e.key === "2") {
+          e.preventDefault();
+          const idx = Number.parseInt(e.key, 10) - 1;
+          bestXICtrl.setPresetIndex(idx);
+          callbacksRef.current.onBestXIPresetChange(idx);
+          emitBestXICaption();
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          bestXICtrl.cyclePlayer(e.key === "ArrowRight" ? 1 : -1);
+          emitBestXICaption();
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          callbacksRef.current.onSelectZone("collections-jerseys");
+        }
+        return;
+      }
+
+      // Overview quick-jump keys 1-5
+      if (zone === "overview") {
+        const quickMap: Record<string, ZoneId> = {
+          "1": "about",
+          "2": "projects",
+          "3": "skills",
+          "4": "books",
+          "5": "collections-jerseys",
+        };
+        if (quickMap[e.key]) {
+          e.preventDefault();
+          callbacksRef.current.onSelectZone(quickMap[e.key]);
         }
       }
     }
@@ -903,7 +1567,6 @@ export function StudyCanvas({
       callbacksRef.current.onContextLost();
     }
 
-    // Debounced resize handler
     let resizeTimer: number | null = null;
     function handleResize(): void {
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
@@ -944,7 +1607,6 @@ export function StudyCanvas({
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("resize", handleResize);
 
-    // Animation loop (paused when tab is hidden)
     const offsetVec = new THREE.Vector3();
     const rightVec = new THREE.Vector3();
     const upVec = new THREE.Vector3();
@@ -959,7 +1621,6 @@ export function StudyCanvas({
       const isMob = getIsMobile();
       const isReduced = reducedMotionRef.current;
 
-      // Update camera tween OR OrbitControls
       if (tween.active) {
         const elapsed = now - tween.startTime;
         const rawT = Math.min(elapsed / tween.duration, 1);
@@ -990,7 +1651,6 @@ export function StudyCanvas({
       } else {
         controls.update();
 
-        // Room-interior collision clamping (never clip walls, ceiling, floor, or desk)
         camera.position.x = THREE.MathUtils.clamp(camera.position.x, -1.82, 1.82);
         camera.position.z = THREE.MathUtils.clamp(camera.position.z, -1.95, 1.45);
         const minY =
@@ -999,7 +1659,6 @@ export function StudyCanvas({
             : 0.55;
         camera.position.y = THREE.MathUtils.clamp(camera.position.y, minY, 2.55);
 
-        // Non-fighting subtle pointer parallax when not actively dragging OrbitControls
         if (isReduced) {
           dampedParallaxX = 0;
           dampedParallaxY = 0;
@@ -1039,7 +1698,7 @@ export function StudyCanvas({
         }
       }
 
-      // Lamp state sync (smoothly crossfades Cycles baked Lamp-ON / Lamp-OFF shadows)
+      // Lamp crossfade
       const lampMixTarget = lampOnRef.current ? 1.0 : 0.0;
       lampMixCurrent += (lampMixTarget - lampMixCurrent) * 0.14;
       if (bakedRoomMat) bakedRoomMat.uniforms.uLampMix.value = lampMixCurrent;
@@ -1052,35 +1711,19 @@ export function StudyCanvas({
 
       const nowSec = now * 0.001;
 
-      // Living Kai Tak Stadium plate + Rain Glass shader
-      if (stadiumCtrl) {
-        stadiumCtrl.update(nowSec, isReduced);
-      }
+      if (stadiumCtrl) stadiumCtrl.update(nowSec, isReduced);
       if (rainGlassMat) {
         rainGlassMat.uniforms.uTime.value = nowSec;
         rainGlassMat.uniforms.uReducedMotion.value = isReduced ? 1 : 0;
       }
 
-      // Tabletop Tactical Board formation + magnetic puck glide
-      const desiredFormation = tacticalFormationRef.current;
-      if (desiredFormation !== lastFormationApplied) {
-        tacticalBoardCtrl.setFormation(desiredFormation, nowSec);
-        lastFormationApplied = desiredFormation;
-      }
-      tacticalBoardCtrl.update(nowSec, isReduced);
-      const puckTargets = tacticalBoardCtrl.getPuckTargets(desiredFormation);
-      const puckLerp = isReduced ? 1 : 0.14;
-      for (let i = 0; i < tacticalPucks.length; i++) {
-        const puck = tacticalPucks[i];
-        const target = puckTargets[i];
-        if (!puck || !target) continue;
-        puck.obj.position.x += (target.x - puck.obj.position.x) * puckLerp;
-        puck.obj.position.y += (target.y - puck.obj.position.y) * puckLerp;
-        const targetZ = target.active ? puck.baseZ + 0.003 : puck.baseZ;
-        puck.obj.position.z += (targetZ - puck.obj.position.z) * puckLerp;
-      }
+      // Programme rack lift, ticket stub lift, Best XI magnet glides, Radio needle/dial
+      tradingCtrl.update(isReduced);
+      ticketCtrl.update(isReduced);
+      bestXICtrl.update(isReduced);
+      radioCtrl.update(isReduced);
 
-      // Desk Book Stacks: hover slide-out + selected book stand-up pose
+      // Desk Book Stacks
       const activeBookTitle = selectedBookRef.current;
       const bookLerp = isReduced ? 1 : 0.14;
       for (const entry of bookEntries) {
@@ -1108,24 +1751,6 @@ export function StudyCanvas({
         );
       }
 
-      // Turntable tonearm drop + eased platter inertia
-      const targetSpeed = audioPlayingDemo && !isReduced ? 0.018 : 0.0;
-      platterSpinSpeed += (targetSpeed - platterSpinSpeed) * 0.08;
-      if (audioPlatter && platterSpinSpeed > 0.0002) {
-        audioPlatter.rotation.y += platterSpinSpeed;
-      }
-      if (audioTonearmPivot) {
-        const targetArmAngle = audioPlayingDemo ? -0.30 : 0.0;
-        const armLerp = isReduced ? 1 : 0.12;
-        audioTonearmPivot.rotation.y +=
-          (targetArmAngle - audioTonearmPivot.rotation.y) * armLerp;
-      }
-      if (audioLedMesh && audioLedMesh.material instanceof THREE.MeshStandardMaterial) {
-        audioLedMesh.material.emissiveIntensity = audioPlayingDemo
-          ? 1.8 + Math.sin(now * 0.006) * 0.6
-          : 0.4;
-      }
-
       renderer.render(scene, camera);
     }
 
@@ -1136,6 +1761,9 @@ export function StudyCanvas({
       cancelAnimationFrame(rafId);
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       startZoneTweenRef.current = null;
+      macbookTabSyncRef.current = null;
+      callbacksRef.current.onRegisterApi(null);
+      unsubAudio();
 
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("pointerdown", handlePointerDown);
@@ -1152,13 +1780,21 @@ export function StudyCanvas({
       controls.removeEventListener("start", handleControlsStart);
       controls.removeEventListener("end", handleControlsEnd);
       controls.dispose();
+
       stadiumCtrl?.dispose();
-      tacticalBoardCtrl.dispose();
+      macbookCtrl.dispose();
+      tradingCtrl.dispose();
+      squadCtrl.dispose();
+      ticketCtrl.dispose();
+      bestXICtrl.dispose();
+      leftWallTextures.dispose();
+      radioCtrl.dispose();
       rainGlassMat?.dispose();
       roomOffTex.dispose();
       deskOffTex.dispose();
       bakedRoomMat?.dispose();
       bakedDeskMat?.dispose();
+
       if (loadedModel) {
         scene.remove(loadedModel);
         disposeObject3D(loadedModel);
@@ -1177,10 +1813,9 @@ export function StudyCanvas({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#100e0c]">
-      {/* Live WebGL Container */}
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Camera-matched instant poster with 350ms crossfade (no blocking splash screen) */}
+      {/* Camera-matched instant poster with 350ms crossfade */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={posterSrc}

@@ -10,10 +10,12 @@ export const STUDY_MODE_STORAGE_KEY = "study_mode";
 
 export const VALID_HASH_ANCHORS: readonly HashAnchor[] = [
   "about",
-  "experience",
   "projects",
+  "skills",
   "books",
-  "contact",
+  "collections",
+  "collections-tickets",
+  "collections-bestxi",
 ] as const;
 
 export function isWebGL2Supported(): boolean {
@@ -160,34 +162,66 @@ export function resolveInitialStudyMode(search: string): ResolvedModeResult {
 export function parseHashToRouteState(hash: string): StudyRouteState {
   const cleaned = hash.replace(/^#/, "").toLowerCase();
   switch (cleaned) {
-    case "projects":
-      return { zone: "workstation", workstationTab: "projects" };
-    case "contact":
-      return { zone: "workstation", workstationTab: "contact" };
-    case "experience":
-      return { zone: "career", workstationTab: "projects" };
-    case "books":
-      return { zone: "bookshelf", workstationTab: "projects" };
     case "about":
-      return { zone: "jerseys", workstationTab: "projects" };
+      return { zone: "about", workstationTab: "projects", aboutTab: "profile" };
+    case "experience":
+      return { zone: "about", workstationTab: "projects", aboutTab: "career" };
+    case "contact":
+      return { zone: "about", workstationTab: "contact", aboutTab: "online" };
+    case "projects":
+      return {
+        zone: "projects",
+        workstationTab: "projects",
+        aboutTab: "profile",
+      };
+    case "skills":
+      return { zone: "skills", workstationTab: "projects", aboutTab: "profile" };
+    case "books":
+      return { zone: "books", workstationTab: "projects", aboutTab: "profile" };
+    case "collections":
+    case "jerseys":
+      return {
+        zone: "collections-jerseys",
+        workstationTab: "projects",
+        aboutTab: "profile",
+      };
+    case "collections-tickets":
+      return {
+        zone: "collections-tickets",
+        workstationTab: "projects",
+        aboutTab: "profile",
+      };
+    case "collections-bestxi":
+      return {
+        zone: "collections-bestxi",
+        workstationTab: "projects",
+        aboutTab: "profile",
+      };
     default:
-      return { zone: "overview", workstationTab: "projects" };
+      return {
+        zone: "overview",
+        workstationTab: "projects",
+        aboutTab: "profile",
+      };
   }
 }
 
-export function routeStateToHash(
-  zone: ZoneId,
-  workstationTab: WorkstationTab = "projects",
-): HashAnchor | "" {
+export function routeStateToHash(zone: ZoneId): HashAnchor | "" {
   switch (zone) {
-    case "workstation":
-      return workstationTab === "contact" ? "contact" : "projects";
-    case "career":
-      return "experience";
-    case "bookshelf":
-      return "books";
-    case "jerseys":
+    case "about":
       return "about";
+    case "projects":
+      return "projects";
+    case "skills":
+      return "skills";
+    case "books":
+      return "books";
+    case "collections-jerseys":
+      return "collections";
+    case "collections-tickets":
+      return "collections-tickets";
+    case "collections-bestxi":
+      return "collections-bestxi";
     case "overview":
     default:
       return "";
@@ -197,9 +231,10 @@ export function routeStateToHash(
 export function buildStudyUrl(
   mode: StudyMode,
   zone: ZoneId = "overview",
-  workstationTab: WorkstationTab = "projects",
+  _workstationTab: WorkstationTab = "projects",
 ): string {
   const query = mode === "hifi" ? "?room=1" : "?reading=1";
-  const anchor = routeStateToHash(zone, workstationTab);
+  const anchor = routeStateToHash(zone);
+  void _workstationTab;
   return anchor ? `/${query}#${anchor}` : `/${query}`;
 }

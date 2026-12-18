@@ -46,28 +46,46 @@ export const DESKTOP_PRESETS: Record<ZoneId, CameraPreset> = {
     fov: 47.6,
     parallaxScale: 1.0,
   },
-  workstation: {
-    position: [0.22, 1.18, 0.12],
-    target: [0.34, 1.06, -1.52],
-    fov: 40,
+  about: {
+    position: [-0.3, 1.07, -0.84],
+    target: [-0.52, 0.9, -1.45],
+    fov: 32,
     parallaxScale: 0.3,
   },
-  career: {
-    position: [-0.42, 1.18, -0.58],
-    target: [-0.72, 0.94, -1.32],
+  projects: {
+    position: [0.12, 1.1, -0.32],
+    target: [0.14, 1.0, -1.62],
     fov: 38,
     parallaxScale: 0.3,
   },
-  bookshelf: {
-    position: [1.28, 1.24, -0.34],
-    target: [1.06, 0.88, -1.28],
+  skills: {
+    position: [-0.74, 1.3, -0.86],
+    target: [-0.92, 0.8, -1.22],
+    fov: 34,
+    parallaxScale: 0.3,
+  },
+  books: {
+    position: [1.14, 1.24, -0.44],
+    target: [0.9, 0.88, -1.32],
+    fov: 38,
+    parallaxScale: 0.3,
+  },
+  "collections-jerseys": {
+    position: [0.72, 1.58, 1.18],
+    target: [-1.05, 1.54, -1.15],
+    fov: 56,
+    parallaxScale: 0.3,
+  },
+  "collections-tickets": {
+    position: [0.48, 1.56, -1.18],
+    target: [2.0, 1.56, -1.18],
     fov: 40,
     parallaxScale: 0.3,
   },
-  jerseys: {
-    position: [0.48, 1.56, 1.28],
-    target: [0.38, 1.5, -2.23],
-    fov: 50,
+  "collections-bestxi": {
+    position: [0.48, 1.56, 0.08],
+    target: [2.0, 1.56, 0.08],
+    fov: 40,
     parallaxScale: 0.3,
   },
 };
@@ -79,27 +97,45 @@ export const MOBILE_PRESETS: Record<ZoneId, CameraPreset> = {
     fov: 64,
     parallaxScale: 1.0,
   },
-  workstation: {
-    position: [0.0, 1.24, 0.72],
-    target: [0.0, 0.74, -1.5],
+  about: {
+    position: [-0.26, 1.09, -0.68],
+    target: [-0.52, 0.82, -1.45],
+    fov: 46,
+    parallaxScale: 0.3,
+  },
+  projects: {
+    position: [0.14, 1.22, 0.54],
+    target: [0.14, 0.8, -1.62],
     fov: 56,
     parallaxScale: 0.3,
   },
-  career: {
-    position: [-0.62, 1.24, -0.45],
-    target: [-0.92, 0.72, -1.32],
-    fov: 54,
+  skills: {
+    position: [-0.7, 1.36, -0.74],
+    target: [-0.92, 0.7, -1.22],
+    fov: 48,
     parallaxScale: 0.3,
   },
-  bookshelf: {
+  books: {
     position: [0.88, 1.28, -0.32],
     target: [0.88, 0.68, -1.28],
     fov: 54,
     parallaxScale: 0.3,
   },
-  jerseys: {
-    position: [0.0, 1.56, 1.55],
-    target: [0.0, 1.04, -2.23],
+  "collections-jerseys": {
+    position: [0.72, 1.56, 1.1],
+    target: [-1.2, 1.35, -1.15],
+    fov: 66,
+    parallaxScale: 0.3,
+  },
+  "collections-tickets": {
+    position: [-0.15, 1.56, -1.18],
+    target: [2.0, 1.3, -1.18],
+    fov: 62,
+    parallaxScale: 0.3,
+  },
+  "collections-bestxi": {
+    position: [-0.15, 1.56, 0.08],
+    target: [2.0, 1.3, 0.08],
     fov: 62,
     parallaxScale: 0.3,
   },

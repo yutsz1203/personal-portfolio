@@ -28,8 +28,8 @@ export function ModeToggle({
         disabled={!webgl2Available}
         title={
           webgl2Available
-            ? "Switch to interactive 3D Study (Hi-Fi)"
-            : "WebGL2 is required for 3D Study mode"
+            ? "Switch to interactive Hi-Fi 3D room"
+            : "WebGL2 is required for Hi-Fi 3D mode"
         }
         className={cn(
           "inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-xs font-medium tracking-wide text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50",
@@ -37,7 +37,7 @@ export function ModeToggle({
         )}
       >
         <Monitor className="size-3.5 text-accent-clay" aria-hidden />
-        <span>Hi-Fi Study</span>
+        <span>Hi-Fi</span>
       </button>
     );
   }
