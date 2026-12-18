@@ -102,19 +102,9 @@ export function StudyExperience({ children }: StudyExperienceProps) {
       ? null
       : (initialResolved?.modeInfo.fallbackReason ?? null);
 
-  // Sync URL on bare `/` and listen for hash/history navigation
+  // Listen for hash/history navigation without rewriting bare `/`
   useEffect(() => {
     if (!initialResolved) return;
-
-    const params = new URLSearchParams(window.location.search);
-    if (!params.has("room") && !params.has("reading")) {
-      const targetUrl = buildStudyUrl(
-        initialResolved.modeInfo.mode,
-        initialResolved.route.zone,
-        initialResolved.route.workstationTab,
-      );
-      window.history.replaceState(null, "", targetUrl);
-    }
 
     const handleHashOrPop = () => {
       const nextResolved = resolveInitialStudyMode(window.location.search);
@@ -159,8 +149,16 @@ export function StudyExperience({ children }: StudyExperienceProps) {
   }, [mode]);
 
   const syncUrl = useCallback(
-    (nextMode: StudyMode, nextZone: ZoneId, nextTab: WorkstationTab) => {
-      const url = buildStudyUrl(nextMode, nextZone, nextTab);
+    (
+      nextMode: StudyMode,
+      nextZone: ZoneId,
+      nextTab: WorkstationTab,
+      forceModeQuery = false,
+    ) => {
+      const params = new URLSearchParams(window.location.search);
+      const includeModeQuery =
+        forceModeQuery || params.has("room") || params.has("reading");
+      const url = buildStudyUrl(nextMode, nextZone, nextTab, includeModeQuery);
       window.history.replaceState(null, "", url);
     },
     [],
@@ -173,7 +171,7 @@ export function StudyExperience({ children }: StudyExperienceProps) {
       setContextLost(false);
       setPaletteOpen(false);
       setModeOverride(nextMode);
-      syncUrl(nextMode, activeZone, workstationTab);
+      syncUrl(nextMode, activeZone, workstationTab, true);
     },
     [activeZone, syncUrl, webgl2Available, workstationTab],
   );
@@ -392,9 +390,28 @@ export function StudyExperience({ children }: StudyExperienceProps) {
     );
   }
 
-  // Lo-Fi editorial mode (and static SSR initial HTML)
+  // Lo-Fi editorial mode (and static SSR initial HTML with poster cover to prevent flash)
   return (
     <>
+      {mode === null && (
+        <div
+          aria-hidden
+          className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-[#100e0c]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/scene/poster-desktop.webp"
+            alt=""
+            className="hidden h-full w-full object-cover md:block"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/scene/poster-mobile.webp"
+            alt=""
+            className="block h-full w-full object-cover md:hidden"
+          />
+        </div>
+      )}
       {mode === "lofi" && (
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-6 pt-3">
           <div className="text-xs text-muted-foreground">

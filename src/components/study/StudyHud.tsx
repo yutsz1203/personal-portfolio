@@ -81,18 +81,18 @@ export function StudyHud({
     <>
       {/* Desktop HUD (>= 768px) */}
       <div className="hidden md:block">
-        <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-4 px-6 py-5">
+        <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-6 bg-gradient-to-b from-[#161412]/55 via-[#161412]/20 to-transparent px-8 py-5">
           <button
             type="button"
             onClick={() => onSelectZone("overview")}
-            className="study-hifi-glass pointer-events-auto inline-flex min-h-[38px] items-center rounded-full px-4 font-mono text-xs font-semibold tracking-[0.18em] text-[#f0eee6] uppercase transition-colors hover:border-[#f0eee6]/35"
+            className="pointer-events-auto cursor-pointer font-sans text-[15px] font-black tracking-[0.14em] text-[#f0eee6] uppercase drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition-opacity hover:opacity-80"
           >
             MERVIN YU
           </button>
 
           <nav
             aria-label="Room sections"
-            className="study-hifi-glass pointer-events-auto inline-flex items-center gap-1 rounded-full p-1 shadow-xl"
+            className="pointer-events-auto flex items-center gap-7"
           >
             {NAV_TABS.map((tab) => {
               const active = isTabActive(tab.id, activeZone);
@@ -103,10 +103,10 @@ export function StudyHud({
                   onClick={() => onSelectZone(tab.targetZone)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "min-h-[32px] rounded-full px-3.5 font-mono text-[11px] font-semibold tracking-[0.12em] whitespace-nowrap uppercase transition-colors",
+                    "cursor-pointer py-1 font-mono text-[13px] font-medium tracking-[0.16em] whitespace-nowrap uppercase drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition-colors",
                     active
-                      ? "bg-[#f0eee6] text-[#161412]"
-                      : "text-[#c7c1b4] hover:bg-[#f0eee6]/10 hover:text-[#f0eee6]",
+                      ? "text-[#f0eee6] underline decoration-[#d97757] decoration-2 underline-offset-[6px]"
+                      : "text-[#f0eee6]/70 hover:text-[#f0eee6]",
                   )}
                 >
                   {tab.label}
@@ -213,10 +213,10 @@ export function StudyHud({
 
       {/* Mobile HUD (< 768px) — Felix-Style Single-Row Top Header */}
       <div className="md:hidden">
-        <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-1 px-2 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2">
+        <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 bg-gradient-to-b from-[#161412]/70 via-[#161412]/30 to-transparent px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
           <nav
             aria-label="Room sections"
-            className="study-hifi-glass pointer-events-auto flex min-w-0 flex-1 items-center justify-between gap-0 overflow-x-auto rounded-full p-0.5 shadow-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="pointer-events-auto flex min-w-0 flex-1 items-center justify-between gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {NAV_TABS.map((tab) => {
               const active = isTabActive(tab.id, activeZone);
@@ -227,10 +227,10 @@ export function StudyHud({
                   onClick={() => onSelectZone(tab.targetZone)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "min-h-[30px] shrink-0 rounded-full px-1.5 font-mono text-[9.5px] font-semibold tracking-[0.03em] whitespace-nowrap uppercase transition-colors",
+                    "min-h-[30px] shrink-0 font-mono text-[10.5px] font-medium tracking-[0.08em] whitespace-nowrap uppercase drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)] transition-colors",
                     active
-                      ? "bg-[#f0eee6] text-[#161412]"
-                      : "text-[#c7c1b4] hover:text-[#f0eee6]",
+                      ? "text-[#f0eee6] underline decoration-[#d97757] decoration-2 underline-offset-4"
+                      : "text-[#f0eee6]/70 hover:text-[#f0eee6]",
                   )}
                 >
                   {tab.label}
@@ -239,17 +239,17 @@ export function StudyHud({
             })}
           </nav>
 
-          <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+          <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 pl-1">
             <button
               type="button"
               onClick={onToggleAudio}
               aria-label={audioPlaying ? "Mute commentary radio" : "Play commentary radio"}
               aria-pressed={audioPlaying}
               className={cn(
-                "study-hifi-glass inline-flex size-8 items-center justify-center rounded-full transition-colors",
+                "inline-flex size-7 items-center justify-center rounded-full drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)] transition-colors",
                 audioPlaying
-                  ? "border-[#e0a96d]/75 text-[#e0a96d]"
-                  : "text-[#c7c1b4]",
+                  ? "text-[#e0a96d]"
+                  : "text-[#f0eee6]/70 hover:text-[#f0eee6]",
               )}
             >
               {audioPlaying ? (
@@ -263,9 +263,9 @@ export function StudyHud({
               type="button"
               onClick={() => onChangeMode("lofi")}
               aria-label="Switch to Lo-Fi mode"
-              className="study-hifi-glass inline-flex size-8 items-center justify-center rounded-full text-[#f0eee6] transition-colors hover:border-[#d97757]/60"
+              className="inline-flex size-7 items-center justify-center rounded-full text-[#d97757] drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)] transition-opacity hover:opacity-80"
             >
-              <BookOpen className="size-3.5 text-[#d97757]" aria-hidden />
+              <BookOpen className="size-3.5" aria-hidden />
             </button>
           </div>
         </header>

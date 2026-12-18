@@ -232,8 +232,13 @@ export function buildStudyUrl(
   mode: StudyMode,
   zone: ZoneId = "overview",
   _workstationTab: WorkstationTab = "projects",
+  includeModeQuery = true,
 ): string {
-  const query = mode === "hifi" ? "?room=1" : "?reading=1";
+  const query = includeModeQuery
+    ? mode === "hifi"
+      ? "?room=1"
+      : "?reading=1"
+    : "";
   const anchor = routeStateToHash(zone);
   void _workstationTab;
   return anchor ? `/${query}#${anchor}` : `/${query}`;
