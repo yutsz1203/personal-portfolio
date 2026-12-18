@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # CLAUDE.md
 
 Personal portfolio site. Minimal, mostly black-and-white with a clay accent, light/dark,
